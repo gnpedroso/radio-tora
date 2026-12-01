@@ -151,6 +151,11 @@ Ao mexer em qualquer coisa acima, atualize `docs/seguranca.md` e os testes.
 
 ## Estado atual e próximos passos
 
+**Deploy**: tudo é automático a partir da `main`. Site → Vercel. API + Caddy → job `deploy`
+do CI (SSH com chave restrita a `infra/scripts/deploy.sh`), só depois de lint/tipos/testes/build
+passarem. Configuração que não é segredo fica em `infra/docker-compose.yml` (no git); na VPS
+ficam só os segredos (`infra/.env.api`, `infra/.env.caddy`).
+
 **Pronto**: site A4, player ao vivo + pop-up, cartinhas (banco + Discord), ranking, programação
 lida do AzuraCast, equipe, infra e documentação.
 

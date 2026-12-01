@@ -12,10 +12,22 @@ services:
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
+    # Segredos (ADMIN_TOKEN, IP_HASH_SECRET, DISCORD_WEBHOOK_URL) ficam só na VPS, em .env.api.
     env_file: .env.api
+    # Configuração que NÃO é segredo fica aqui, no git: muda com um commit e o
+    # deploy automático aplica. Estes valores têm prioridade sobre o .env.api.
     environment:
       NODE_ENV: production
       TRUST_PROXY: "true"
+      CORS_ORIGINS: https://radiotora.com.br,https://www.radiotora.com.br
+      AZURACAST_URL: http://azuracast
+      AZURACAST_STATION: radio_tora
+      STREAM_URL: https://radio.radiotora.com.br/listen/radio_tora/radio.mp3
+      NOW_PLAYING_INTERVAL_MS: "10000"
+      TIMEZONE: America/Sao_Paulo
+      AUTODJ_NAME: AutoDJ
+      AUTODJ_SHOW: Tora Non-Stop
+      LETTER_RETENTION_DAYS: "90"
     volumes:
       - api-data:/data
     networks: [interna, azuracast]
@@ -33,7 +45,9 @@ services:
 
   caddy:
     image: caddy:2-alpine
-    env_file: .env.caddy
+    env_file: .env.caddy # só o ACME_EMAIL
+    environment:
+      DOMAIN: radiotora.com.br
     ports:
       - "80:80"
       - "443:443"

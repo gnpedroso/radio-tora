@@ -83,18 +83,35 @@ Depois de subir o Caddy (passo 4), acesse `https://radio.radiotora.com.br` e:
 
 ## 4. API + Caddy
 
+A VPS baixa o código do GitHub com uma **chave de deploy** (só leitura):
+
 ```bash
-ssh tora@IP
-git clone https://github.com/<sua-org>/radio-tora.git && cd radio-tora/infra
+ssh radio-tora
+ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N "" -C "radio-tora-vps"
+cat ~/.ssh/github_deploy.pub   # GitHub > repo > Settings > Deploy keys (SEM write access)
+printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+chmod 600 ~/.ssh/config
+git clone git@github.com:SUA-CONTA/radio-tora.git ~/radio-tora
+```
+
+Na VPS ficam **só os segredos**. Toda a configuração que não é segredo (domínios, estação,
+intervalos, nome do AutoDJ) está em `infra/docker-compose.yml` e muda por commit.
+
+```bash
+cd ~/radio-tora/infra
 cp .env.api.example .env.api && cp .env.caddy.example .env.caddy
 chmod 600 .env.api .env.caddy
-openssl rand -hex 32   # rode 2x: um para ADMIN_TOKEN, outro para IP_HASH_SECRET
-nano .env.api          # preencha
-nano .env.caddy        # DOMAIN e ACME_EMAIL
+sed -i -e "s/^ADMIN_TOKEN=.*/ADMIN_TOKEN=$(openssl rand -hex 32)/" \
+       -e "s/^IP_HASH_SECRET=.*/IP_HASH_SECRET=$(openssl rand -hex 32)/" .env.api
+nano .env.caddy                                          # seu e-mail em ACME_EMAIL
+docker network ls | grep azuracast                       # deve existir azuracast_default
+getent hosts radio.radiotora.com.br api.radiotora.com.br # o DNS precisa responder antes
 docker compose up -d --build
-docker compose exec api bun apps/api/src/db/seed.ts   # equipe inicial
+docker compose exec api bun apps/api/src/db/seed.ts     # equipe inicial
 curl https://api.radiotora.com.br/health
 ```
+
+Se a rede do AzuraCast tiver outro nome, crie `infra/.env` com `AZURACAST_NETWORK=<nome>`.
 
 ### Cartinhas no Discord (opcional)
 
@@ -103,14 +120,61 @@ curl https://api.radiotora.com.br/health
 3. Cole em `DISCORD_WEBHOOK_URL` no `infra/.env.api` e rode `docker compose up -d`.
 4. A URL é um segredo: se vazar, apague o webhook no Discord e crie outro.
 
-Backup diário do banco (cron do usuário `tora`):
+### Backup diário do banco
 
-```bash
-crontab -e
+No cron do usuário `tora` (`crontab -e`):
+
+```
 15 4 * * * /home/tora/radio-tora/infra/scripts/backup.sh >> /home/tora/backup.log 2>&1
 ```
 
-Atualizar a API depois de mudanças no código: `infra/scripts/deploy.sh`.
+### Deploy automático (sem clicar em nada)
+
+Depois de configurado, todo commit na `main` que passa no CI é publicado sozinho:
+o **site** pela Vercel, e a **API + Caddy** pelo job `deploy` do GitHub Actions, que entra na VPS
+e roda `infra/scripts/deploy.sh`. Commits que não mexem na API terminam em segundos
+(o build é reaproveitado e nada reinicia).
+
+Configuração (uma vez só):
+
+1. **Na VPS**, crie uma chave que **só consegue rodar o deploy** (`restrict` + comando forçado):
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/ci_deploy -N "" -C "github-actions-deploy"
+   printf 'restrict,command="%s" %s\n' "$HOME/radio-tora/infra/scripts/deploy.sh" "$(cat ~/ci_deploy.pub)" >> ~/.ssh/authorized_keys
+   cat ~/ci_deploy   # copie TUDO, incluindo as linhas BEGIN/END, para o secret VPS_SSH_KEY
+   rm ~/ci_deploy ~/ci_deploy.pub
+   ```
+
+2. **No Mac**, pegue a identidade da VPS e confira o fingerprint com o que a VPS mostra
+   (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`):
+
+   ```bash
+   ssh-keyscan -t ed25519 IP-DA-VPS 2>/dev/null > /tmp/vps_known_hosts
+   ssh-keygen -lf /tmp/vps_known_hosts   # o SHA256 tem que ser igual ao da VPS
+   cat /tmp/vps_known_hosts              # esta linha vai no secret VPS_KNOWN_HOSTS
+   ```
+
+3. **No GitHub** → repo → Settings → Environments → **New environment** `production`
+   (sem revisores obrigatórios, para ser automático) → **Add environment secret**:
+
+   | Secret            | Valor                                     |
+   | ----------------- | ----------------------------------------- |
+   | `VPS_HOST`        | IP da VPS                                 |
+   | `VPS_SSH_KEY`     | conteúdo do `~/ci_deploy` (chave privada) |
+   | `VPS_KNOWN_HOSTS` | a linha que o `ssh-keyscan` mostrou       |
+
+Enquanto os secrets não existirem, o job de deploy só avisa e é pulado (o CI não falha).
+Para desligar o deploy automático, apague a linha `github-actions-deploy` do
+`~/.ssh/authorized_keys` na VPS. O deploy manual continua funcionando:
+`~/radio-tora/infra/scripts/deploy.sh`.
+
+O que **não** é automático, e por quê:
+
+- **Segredos** (`infra/.env.api`): mudam raramente e não podem ir para o git.
+  Depois de editar: `docker compose up -d`.
+- **AzuraCast**: atualização manual com `cd /var/azuracast && sudo ./docker.sh update`,
+  para não trocar a versão da rádio no meio de um programa.
 
 ## 5. Site na Vercel
 

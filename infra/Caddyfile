@@ -1,5 +1,5 @@
 # Caddy: HTTPS automático (Let's Encrypt) e porta de entrada única da VPS.
-# Variáveis vêm de infra/.env.caddy (DOMAIN e ACME_EMAIL).
+# DOMAIN vem do docker-compose.yml; ACME_EMAIL vem de infra/.env.caddy.
 {
 	email {$ACME_EMAIL}
 	# Ninguém na frente do Caddy: ele sobrescreve X-Forwarded-For com o IP real.
