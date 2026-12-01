@@ -118,13 +118,13 @@ public). Rotating `IP_HASH_SECRET` only resets the anti-abuse history.
 
 ### If a secret leaks
 
-| Leaked                                  | Do                                                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`                           | Rotate (above); review `/admin/letters` and the team list                                                               |
-| Discord webhook                         | Delete it in Discord, create a new one, update `.env.api`                                                               |
+| Leaked                                  | Do                                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`                           | Rotate (above); review `/admin/letters` and the team list                                                |
+| Discord webhook                         | Delete it in Discord, create a new one, update `.env.api`                                                |
 | CI deploy key (`VPS_SSH_KEY`)           | Remove its line from `~/.ssh/authorized_keys`, redo [deployment §10](deployment.md#10-automatic-deploys) |
-| VPS deploy key (`~/.ssh/github_deploy`) | Delete it in GitHub → Deploy keys, create a new one                                                                     |
-| Operator key `~/.ssh/radio_tora`        | Log in from the Hostinger console, replace the key in `/home/tora/.ssh/authorized_keys`                                 |
+| VPS deploy key (`~/.ssh/github_deploy`) | Delete it in GitHub → Deploy keys, create a new one                                                      |
+| Operator key `~/.ssh/radio_tora`        | Log in from the Hostinger console, replace the key in `/home/tora/.ssh/authorized_keys`                  |
 
 ## Moderation
 

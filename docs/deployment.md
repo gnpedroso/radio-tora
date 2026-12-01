@@ -143,17 +143,17 @@ sudo ./docker.sh install
 
 Installer answers:
 
-| Prompt | Answer |
-|---|---|
-| Release channel | **Stable**. When the prompt says the current channel is Stable, answer **N**. If the script updates itself, run `sudo ./docker.sh install` again. |
-| Update the Docker utility script | **Y** |
-| Customize ports | **Yes** |
-| HTTP port | **8080** |
-| HTTPS port | **8443** |
-| SFTP port, radio ports | defaults |
-| Web-based Docker image updates | **No** |
-| Block common bots and crawlers | **Yes** |
-| Let's Encrypt / HTTPS | **Do not enable** (Caddy handles HTTPS) |
+| Prompt                           | Answer                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Release channel                  | **Stable**. When the prompt says the current channel is Stable, answer **N**. If the script updates itself, run `sudo ./docker.sh install` again. |
+| Update the Docker utility script | **Y**                                                                                                                                             |
+| Customize ports                  | **Yes**                                                                                                                                           |
+| HTTP port                        | **8080**                                                                                                                                          |
+| HTTPS port                       | **8443**                                                                                                                                          |
+| SFTP port, radio ports           | defaults                                                                                                                                          |
+| Web-based Docker image updates   | **No**                                                                                                                                            |
+| Block common bots and crawlers   | **Yes**                                                                                                                                           |
+| Let's Encrypt / HTTPS            | **Do not enable** (Caddy handles HTTPS)                                                                                                           |
 
 If the ports prompt did not appear: set `AZURACAST_HTTP_PORT=8080` and
 `AZURACAST_HTTPS_PORT=8443` in `/var/azuracast/.env`, then
@@ -222,12 +222,12 @@ In the Mac browser (tunnel open), `http://localhost:8080/listen/radio_tora/radio
 After payment is confirmed: domain page → **Configurar endereçamento** → **MODO AVANÇADO**.
 Add each record with **NOVA ENTRADA**, then **SALVAR ALTERAÇÕES**:
 
-| Type | Name | Data |
-|---|---|---|
-| A | `api` | VPS IP |
-| A | `radio` | VPS IP |
-| A | *(empty)* | Vercel apex IP (from section 9) |
-| CNAME | `www` | Vercel CNAME target (from section 9) |
+| Type  | Name      | Data                                 |
+| ----- | --------- | ------------------------------------ |
+| A     | `api`     | VPS IP                               |
+| A     | `radio`   | VPS IP                               |
+| A     | _(empty)_ | Vercel apex IP (from section 9)      |
+| CNAME | `www`     | Vercel CNAME target (from section 9) |
 
 - In **Name**, type only the subdomain (`api`, `radio`, `www`); leave it empty for the apex
   (`@` is not accepted).
@@ -313,12 +313,12 @@ curl -sI https://radio.radiotora.com.br/listen/radio_tora/radio.mp3 | head -1   
 
 Open `https://radio.radiotora.com.br` and set:
 
-| Setting | Value |
-|---|---|
+| Setting                                          | Value                            |
+| ------------------------------------------------ | -------------------------------- |
 | Administration → System Settings → Site Base URL | `https://radio.radiotora.com.br` |
-| Prefer Browser URL | **off** |
-| Use Web Proxy for Radio | **on** |
-| Station → Edit Station Settings → website | `https://www.radiotora.com.br` |
+| Prefer Browser URL                               | **off**                          |
+| Use Web Proxy for Radio                          | **on**                           |
+| Station → Edit Station Settings → website        | `https://www.radiotora.com.br`   |
 
 ## 9. Website on Vercel
 
@@ -328,11 +328,11 @@ Open `https://radio.radiotora.com.br` and set:
    `apps/web/vercel.json`.
 3. **Environment Variables** (Production):
 
-   | Name | Value |
-   |---|---|
-   | `VITE_API_URL` | `https://api.radiotora.com.br` |
-   | `VITE_HABBO_HOTEL` | `com.br` |
-   | `VITE_CHRISTMAS` | `true` (`false` after the holidays) |
+   | Name               | Value                               |
+   | ------------------ | ----------------------------------- |
+   | `VITE_API_URL`     | `https://api.radiotora.com.br`      |
+   | `VITE_HABBO_HOTEL` | `com.br`                            |
+   | `VITE_CHRISTMAS`   | `true` (`false` after the holidays) |
 
    `VITE_*` values are public: never put secrets there.
 4. **Deploy.**
@@ -373,10 +373,10 @@ cat /tmp/vps_known_hosts
 **GitHub** → repo → **Settings → Environments → Production** (created by the Vercel
 integration). **Required reviewers: off.** Add these **environment secrets**:
 
-| Secret | Value |
-|---|---|
-| `VPS_HOST` | VPS IP |
-| `VPS_SSH_KEY` | content of `~/ci_deploy` |
+| Secret            | Value                                |
+| ----------------- | ------------------------------------ |
+| `VPS_HOST`        | VPS IP                               |
+| `VPS_SSH_KEY`     | content of `~/ci_deploy`             |
 | `VPS_KNOWN_HOSTS` | the line from `/tmp/vps_known_hosts` |
 
 **(VPS)** Delete the private key from the server:
