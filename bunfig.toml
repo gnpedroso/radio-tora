@@ -1,0 +1,4 @@
+# Este projeto usa SEMPRE o npm público, independente do ~/.npmrc da máquina.
+# Mantém o bun.lock limpo para a Vercel e o CI (sem registries privados).
+[install]
+registry = "https://registry.npmjs.org/"

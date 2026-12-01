@@ -1,0 +1,45 @@
+# Caddy: HTTPS automático (Let's Encrypt) e porta de entrada única da VPS.
+# Variáveis vêm de infra/.env.caddy (DOMAIN e ACME_EMAIL).
+{
+	email {$ACME_EMAIL}
+	# Ninguém na frente do Caddy: ele sobrescreve X-Forwarded-For com o IP real.
+	servers {
+		trusted_proxies static 127.0.0.1/32
+	}
+}
+
+(seguranca) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+}
+
+api.{$DOMAIN} {
+	import seguranca
+	encode zstd gzip
+	request_body {
+		max_size 64KB
+	}
+	# /admin só a partir dos IPs da equipe (opcional). Descomente e ajuste:
+	# @admin_bloqueado {
+	# 	path /admin/*
+	# 	not remote_ip 200.200.200.200/32
+	# }
+	# respond @admin_bloqueado 404
+	reverse_proxy api:3000 {
+		# SSE precisa de flush imediato
+		flush_interval -1
+	}
+}
+
+radio.{$DOMAIN} {
+	import seguranca
+	reverse_proxy host.docker.internal:8080 {
+		flush_interval -1
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

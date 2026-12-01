@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * Barra segmentada (inspirada na barra de vida das árvores do quarto).
+ * Com duração conhecida mostra o progresso da música; sem ela, anima
+ * enquanto toca.
+ */
+export function ProgressBar({
+  elapsed,
+  duration,
+  playing,
+  segments = 22,
+}: {
+  elapsed: number | null;
+  duration: number | null;
+  playing: boolean;
+  segments?: number;
+}) {
+  const [tick, setTick] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: zera o contador quando chega um novo "elapsed"
+  useEffect(() => {
+    setTick(0);
+  }, [elapsed]);
+
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const known = elapsed !== null && duration !== null && duration > 0;
+  const ratio = known ? Math.min(1, (elapsed + tick) / duration) : 0;
+  const filled = known ? Math.round(ratio * segments) : 0;
+  const chase = !known && playing ? tick % segments : -1;
+
+  const cells = Array.from({ length: segments }, (_, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: segmentos fixos
+    <i key={i} className={i < filled || (chase >= 0 && Math.abs(i - chase) <= 2) ? 'on' : ''} />
+  ));
+
+  if (!known) {
+    return (
+      <div className="barra" aria-hidden="true">
+        {cells}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="barra"
+      role="progressbar"
+      aria-label="Progresso da música"
+      aria-valuenow={Math.round(ratio * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {cells}
+    </div>
+  );
+}

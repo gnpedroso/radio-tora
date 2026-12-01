@@ -1,0 +1,36 @@
+# ------------------------------------------------------------------
+# AzuraCast LOCAL, só para testar no seu computador.
+# Produção NÃO usa este arquivo (lá é o instalador oficial, veja docs/deploy.md).
+# Uso (dentro de infra/local/):  docker compose up -d
+# ------------------------------------------------------------------
+name: radio-tora-azuracast-local
+
+services:
+  azuracast:
+    image: ghcr.io/azuracast/azuracast:${AZURACAST_VERSION:-latest}
+    container_name: radio-tora-azuracast
+    env_file: [azuracast.env]
+    # Tudo preso em 127.0.0.1: nada fica acessível pela rede (importante em PC da empresa).
+    ports:
+      - "127.0.0.1:8080:80" # painel + /listen (web proxy)
+      - "127.0.0.1:8000:8000" # Icecast da 1ª estação
+      - "127.0.0.1:8005:8005" # DJ ao vivo (BUTT/Mixxx)
+      - "127.0.0.1:8006:8006" # DJ ao vivo (websocket do Web DJ)
+    volumes:
+      - station_data:/var/azuracast/stations
+      - backups:/var/azuracast/backups
+      - db_data:/var/lib/mysql
+      - www_uploads:/var/azuracast/storage/uploads
+      - sftpgo_data:/var/azuracast/storage/sftpgo
+      - acme:/var/azuracast/storage/acme
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    restart: "no"
+
+volumes:
+  station_data: {}
+  backups: {}
+  db_data: {}
+  www_uploads: {}
+  sftpgo_data: {}
+  acme: {}
