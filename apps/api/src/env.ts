@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const INTERNAL_HOSTS = new Set(['host.docker.internal', 'localhost', '127.0.0.1']);
+const INTERNAL_HOSTS = new Set(['azuracast', 'host.docker.internal', 'localhost', '127.0.0.1']);
 
 const bool = z
   .enum(['true', 'false', '1', '0', ''])

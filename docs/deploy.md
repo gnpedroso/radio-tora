@@ -68,7 +68,7 @@ Depois de subir o Caddy (passo 4), acesse `https://radio.radiotora.com.br` e:
    - "Usar proxy web para rádio": **ligado** (ouvintes usam `/listen/...` pelo HTTPS)
    - HTTPS/Let's Encrypt do AzuraCast: **desligado** (quem cuida é o Caddy)
    - "Preferir URL do navegador": **desligado** em produção. Ligado, o AzuraCast monta links
-     com o endereço interno usado pela API (`host.docker.internal`), que não funciona para ouvintes.
+     com o endereço interno usado pela API (`http://azuracast`), que não funciona para ouvintes.
 3. Crie a estação com nome curto **`radio_tora`** (ou ajuste `AZURACAST_STATION`).
    Na estação: transmissão on-demand **desligada**; páginas públicas podem ficar ligadas
    até o site estar no ar (depois, teste desligar e confira `/now-playing` e `/schedule/today`).

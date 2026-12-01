@@ -20,14 +20,16 @@ Vercel (grátis)                      VPS no Brasil (São Paulo, Ubuntu 24.04, 4
 │ apps/web          │ ─────────────► │ Caddy :80/:443 (HTTPS automático)            │
 │ React + Vite + TS │                │  ├─ api.<domínio>   → apps/api (Bun + Hono)  │
 │ site + /player    │                │  │                     └─ SQLite (volume)     │
-└───────────────────┘                │  └─ radio.<domínio> → AzuraCast :8080 (interno)│
+└───────────────────┘                │  └─ radio.<domínio> → AzuraCast (rede Docker) │
          │      áudio (stream)       │        Icecast + AutoDJ (Liquidsoap) + painel │
          └─────────────────────────► │  DJ ao vivo: porta 8005 (BUTT/Mixxx)          │
                                      └──────────────────────────────────────────────┘
 ```
 
 - **Áudio**: AzuraCast (open source) instalado com o instalador oficial em `/var/azuracast`,
-  com portas internas 8080/8443. Ouvintes tocam o stream por `https://radio.<domínio>/listen/...`.
+  com portas 8080/8443 fechadas para fora (usadas só por túnel SSH). Caddy e API entram na rede
+  Docker do AzuraCast (`azuracast_default`) e falam com o container `azuracast:80` direto.
+  Ouvintes tocam o stream por `https://radio.<domínio>/listen/...`.
 - **API** (`apps/api`): Bun + Hono. Faz cache do "tocando agora" (1 consulta a cada 10s) e da
   agenda (a cada 5 min) do AzuraCast, independente do número de ouvintes, e repassa o "tocando
   agora" em tempo real via SSE. Guarda cartinhas e equipe no SQLite e, se configurado, manda cada

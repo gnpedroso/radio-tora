@@ -38,7 +38,8 @@ api.{$DOMAIN} {
 
 radio.{$DOMAIN} {
 	import seguranca
-	reverse_proxy host.docker.internal:8080 {
+	# Container do AzuraCast, pela rede Docker dele (porta 80 interna)
+	reverse_proxy azuracast:80 {
 		flush_interval -1
 		header_up X-Forwarded-Proto {scheme}
 	}

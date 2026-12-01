@@ -1,6 +1,8 @@
 # ------------------------------------------------------------------
 # Rádio Tora — API + Caddy na VPS.
-# O AzuraCast roda separado (instalador oficial), na porta interna 8080.
+# O AzuraCast roda separado (instalador oficial). Caddy e API falam com ele
+# pela rede Docker do próprio AzuraCast (container "azuracast"), sem dar a
+# volta pelas portas do servidor.
 # Uso (dentro de infra/):  docker compose up -d --build
 # ------------------------------------------------------------------
 name: radio-tora
@@ -16,9 +18,7 @@ services:
       TRUST_PROXY: "true"
     volumes:
       - api-data:/data
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks: [interna]
+    networks: [interna, azuracast]
     # A API NÃO publica porta: só o Caddy fala com ela.
     restart: unless-stopped
     read_only: true
@@ -42,9 +42,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks: [interna]
+    networks: [interna, azuracast]
     depends_on: [api]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -57,6 +55,10 @@ services:
 
 networks:
   interna: {}
+  # Rede criada pelo instalador do AzuraCast. Confira o nome com: docker network ls
+  azuracast:
+    external: true
+    name: ${AZURACAST_NETWORK:-azuracast_default}
 
 volumes:
   api-data: {}
