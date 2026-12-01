@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { fetchAzuraJson } from '../../lib/azuracast';
 
 /**
- * Só os campos que usamos da API pública do AzuraCast
- * (GET /api/nowplaying/{station}). Tudo opcional: se o AzuraCast mudar algo,
- * a rádio continua funcionando com valores padrão.
+ * Only the fields we use from AzuraCast's public API
+ * (GET /api/nowplaying/{station}). Everything optional: if AzuraCast changes
+ * something, the radio keeps working with defaults.
  */
 export const azuraNowPlayingSchema = z.object({
   is_online: z.boolean().optional(),
@@ -44,7 +44,7 @@ export function fetchAzuraNowPlaying(baseUrl: string, station: string): Promise<
 
 const clip = (s: string | undefined, max = 200) => (s ?? '').slice(0, max);
 
-/** Converte "Artista - Música" quando o AzuraCast não separa os campos. */
+/** Splits "Artist - Song" when AzuraCast does not separate the fields. */
 export function splitSongText(song: { title?: string; artist?: string; text?: string } = {}) {
   if (song.title || song.artist) return { title: clip(song.title), artist: clip(song.artist) };
   const [artist, ...rest] = (song.text ?? '').split(' - ');

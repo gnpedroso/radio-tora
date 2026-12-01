@@ -2,8 +2,8 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { HttpError } from './errors';
 
 /**
- * Limitador em memória (janela deslizante). Suficiente para uma instância só,
- * que é o nosso caso. Se um dia houver várias instâncias, trocar por Redis.
+ * In-memory limiter (sliding window). Enough for a single instance, which is
+ * our case. With several instances, switch to Redis.
  */
 export class RateLimiter {
   private hits = new Map<string, number[]>();
@@ -17,7 +17,7 @@ export class RateLimiter {
     this.timer.unref?.();
   }
 
-  /** Registra uma tentativa. Devolve quantos segundos esperar, ou 0 se liberado. */
+  /** Records an attempt. Returns how many seconds to wait, or 0 if allowed. */
   hit(key: string, now = Date.now()): number {
     const since = now - this.windowMs;
     const list = (this.hits.get(key) ?? []).filter((t) => t > since);

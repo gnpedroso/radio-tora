@@ -1,23 +1,28 @@
 # Roadmap
 
-## Pronto ✅
+## Done
 
-- Site A4 (Natal) com player ao vivo, pop-up para o hotel, cartinhas, ranking e equipe
-- Programação lida do AzuraCast (sem editar em dois lugares)
-- Cartinhas no Discord via webhook (opcional), com proteção contra menções e spam
-- API com cache do AzuraCast, SSE, anti-abuso e admin por token (terminal)
-- Infra na VPS no Brasil (AzuraCast + Caddy + API) e site na Vercel, com documentação
+- Website (A4 Christmas theme): live player, pop-up player for use next to the Habbo client,
+  letters ("cartinhas"), "Ajudantes" ranking, today's schedule, team.
+- API: AzuraCast now-playing cache + SSE, schedule from AzuraCast, letters with anti-abuse rules,
+  optional Discord forwarding, admin via token.
+- Production: VPS in São Paulo (AzuraCast + Caddy + API), Vercel, domain `radiotora.com.br`,
+  fully automatic deploys, complete documentation.
 
-## Decisões atuais
+## Current decisions
 
-- **Sem login no site.** A equipe usa o Discord (cartinhas) e o AzuraCast (transmissão e agenda),
-  que já têm login próprio.
-- **Sem presente diário** por enquanto.
+- No login on the website (team uses Discord + AzuraCast).
+- No daily gift for now.
 
-## Próximas ideias
+## Next ideas
 
-- **Tema pós-Natal**: `VITE_CHRISTMAS=false` já desliga neve e luzinhas; desenhar a versão de verão
-- **Histórico** "tocou agora há pouco" (vem pronto na API do AzuraCast)
-- **Monitoramento** simples (Uptime Kuma ou similar) avisando no Discord se a rádio cair
-- **Painel da equipe com login**, se um dia o Discord não der conta (o desenho já está pensado:
-  sessão em cookie `HttpOnly`, senhas com argon2id, papéis e auditoria)
+- **Post-Christmas theme:** `VITE_CHRISTMAS=false` already removes snow/lights; design a summer
+  version.
+- **"Recently played"** section (AzuraCast already returns the history).
+- **Monitoring:** uptime checks (e.g. Uptime Kuma) alerting Discord when the radio or API is down.
+- **Turn off AzuraCast public pages** once the website is the only public player (see operations).
+- **Team panel with login** if Discord stops being enough (design ready: HttpOnly session cookies,
+  argon2id passwords, roles, audit log).
+- **Nick verification** through a code in the Habbo profile motto (makes the ranking trustworthy
+  and would enable rewards).
+- **Off-site backups** (copy `~/backups` to object storage automatically).

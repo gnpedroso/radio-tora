@@ -1,28 +1,29 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# Atualiza a API (e recarrega o Caddy) na VPS, sem perder dados.
-# Roda à mão (~/radio-tora/infra/scripts/deploy.sh) ou pelo deploy
-# automático do GitHub Actions, que só consegue executar ESTE script.
+# Updates the API (and reloads Caddy) on the VPS without losing data.
+# Runs by hand (~/radio-tora/infra/scripts/deploy.sh) or from the CI
+# "deploy" job, whose SSH key can execute ONLY this script.
+# See docs/deployment.md (sections 7 and 10) and docs/operations.md.
 # ------------------------------------------------------------------
 set -euo pipefail
-cd "$(dirname "$0")/.."   # pasta infra/
+cd "$(dirname "$0")/.."   # infra/
 
-# Um deploy por vez: se outro estiver rodando, espera até 10 min.
+# One deploy at a time: if another one is running, wait up to 10 min.
 exec 9>/tmp/radio-tora-deploy.lock
-flock -w 600 9 || { echo "Outro deploy ainda em andamento. Abortando."; exit 1; }
+flock -w 600 9 || { echo "Another deploy is still running. Aborting."; exit 1; }
 
-echo "==> $(date '+%F %T') deploy iniciado"
+echo "==> $(date '+%F %T') deploy started"
 git fetch --quiet origin main
 git merge --ff-only --quiet origin/main
-echo "==> versão: $(git log -1 --format='%h %s')"
+echo "==> version: $(git log -1 --format='%h %s')"
 
 docker compose build api
 docker compose up -d --remove-orphans
 
-# Caddyfile pode ter mudado: recarrega sem derrubar conexões.
+# The Caddyfile may have changed: reload without dropping connections.
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null
 
-# Espera a API responder saudável (até ~90s).
+# Wait for the API to report healthy (up to ~90 s).
 status="starting"
 for _ in $(seq 1 45); do
   status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q api)" 2>/dev/null || echo "starting")
@@ -30,7 +31,7 @@ for _ in $(seq 1 45); do
   sleep 2
 done
 if [ "$status" != "healthy" ]; then
-  echo "!! A API não ficou saudável (status: $status). Últimos logs:"
+  echo "!! The API did not become healthy (status: $status). Last logs:"
   docker compose logs --tail 40 api
   exit 1
 fi

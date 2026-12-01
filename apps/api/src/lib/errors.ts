@@ -12,7 +12,7 @@ export class HttpError extends Error {
   }
 }
 
-/** Nunca devolve stack trace nem detalhes internos ao cliente. */
+/** Never returns stack traces or internal details to the client. */
 export function onError(err: Error, c: Context) {
   if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
   if (err instanceof ZodError) {

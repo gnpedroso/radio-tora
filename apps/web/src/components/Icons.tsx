@@ -1,4 +1,4 @@
-/** Ícones em pixel art (SVG inline, sem dependências externas). */
+/** Pixel-art icons (inline SVG, no external dependencies). */
 export function TreeIcon({ size = 28 }: { size?: number }) {
   return (
     <svg

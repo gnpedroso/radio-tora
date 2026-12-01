@@ -4,11 +4,11 @@ import { HttpError } from '../../lib/errors';
 import type { NowPlayingService } from './service';
 
 const MAX_STREAMS_TOTAL = 500;
-// Generoso de propósito: no Brasil muitas casas dividem o mesmo IP (CGNAT).
-// Quem passar do limite cai na consulta a cada 15s, sem perder nada.
+// Generous on purpose: in Brazil many homes share one IP (CGNAT).
+// Clients over the limit fall back to polling every 15 s, losing nothing.
 const MAX_STREAMS_PER_IP = 20;
 const HEARTBEAT_MS = 25_000;
-const MAX_STREAM_LIFETIME_MS = 30 * 60_000; // o navegador reconecta sozinho
+const MAX_STREAM_LIFETIME_MS = 30 * 60_000; // browsers reconnect on their own
 
 export function nowPlayingRoutes(service: NowPlayingService, ipOf: (c: Context) => string) {
   const perIp = new Map<string, number>();

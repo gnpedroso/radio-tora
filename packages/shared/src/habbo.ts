@@ -1,7 +1,7 @@
 /**
- * Regras de nick do Habbo usadas no front e no back.
- * O Habbo aceita letras, números e alguns símbolos; mantemos uma lista fechada
- * para nunca aceitar caracteres que possam quebrar URLs ou HTML.
+ * Habbo nick rules shared by the website and the API.
+ * Habbo accepts letters, digits and a few symbols; we keep a closed list so we
+ * never accept characters that could break URLs or HTML.
  */
 export const HABBO_NICK_REGEX = /^[A-Za-z0-9\-=?!@:.,_]{1,32}$/;
 
@@ -18,7 +18,7 @@ export const HABBO_HOTELS = [
 ] as const;
 export type HabboHotel = (typeof HABBO_HOTELS)[number];
 
-/** URL do avatar oficial (imagem pública do Habbo). O nick é sempre codificado. */
+/** Official avatar URL (Habbo's public imaging). The nick is always encoded. */
 export function habboAvatarUrl(
   nick: string,
   opts: { hotel?: HabboHotel; size?: 's' | 'm' | 'l'; headOnly?: boolean } = {},

@@ -1,34 +1,35 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# Prepara uma VPS Ubuntu 24.04 nova para a Rádio Tora.
-# Rode como root UMA vez:  bash setup-server.sh <usuario> "<sua chave ssh pública>"
-# O que faz: atualizações automáticas, usuário sem root, SSH só com chave,
-# firewall, fail2ban, Docker e bloqueio das portas internas do AzuraCast.
+# Prepares a fresh Ubuntu 24.04 VPS for Rádio Tora.
+# Run ONCE as root:  bash setup-server.sh <user> "<your public ssh key>"
+# What it does: unattended upgrades, non-root admin user, key-only SSH,
+# firewall, fail2ban, Docker, and blocking AzuraCast's internal ports.
+# Full procedure: docs/deployment.md, section 3.
 # ------------------------------------------------------------------
 set -euo pipefail
 
-USER_NAME="${1:?informe o nome do usuário (ex.: tora)}"
-PUBKEY="${2:?informe sua chave SSH pública entre aspas}"
-DJ_PORT="${DJ_PORT:-8005}"   # porta para locutores ao vivo (BUTT/Mixxx)
+USER_NAME="${1:?pass the user name (e.g. tora)}"
+PUBKEY="${2:?pass your public SSH key in quotes}"
+DJ_PORT="${DJ_PORT:-8005}"   # live DJ input (BUTT/Mixxx)
 
-echo "==> Atualizando o sistema"
+echo "==> Updating the system"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y && apt-get -o Dpkg::Options::=--force-confold upgrade -y
 apt-get install -y ca-certificates curl git ufw fail2ban unattended-upgrades sqlite3
 dpkg-reconfigure -f noninteractive unattended-upgrades
 timedatectl set-timezone America/Sao_Paulo
 
-echo "==> Criando usuário $USER_NAME"
+echo "==> Creating user $USER_NAME"
 id "$USER_NAME" >/dev/null 2>&1 || adduser --disabled-password --gecos "" "$USER_NAME"
 usermod -aG sudo "$USER_NAME"
-echo "==> Defina uma senha para $USER_NAME (usada só no sudo; o login continua por chave)"
+echo "==> Set a password for $USER_NAME (used only for sudo; login stays key-only)"
 passwd "$USER_NAME"
 install -d -m 700 -o "$USER_NAME" -g "$USER_NAME" "/home/$USER_NAME/.ssh"
 echo "$PUBKEY" > "/home/$USER_NAME/.ssh/authorized_keys"
 chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.ssh/authorized_keys"
 chmod 600 "/home/$USER_NAME/.ssh/authorized_keys"
 
-echo "==> Endurecendo o SSH (só chave, sem root)"
+echo "==> Hardening SSH (keys only, no root)"
 cat > /etc/ssh/sshd_config.d/10-radio-tora.conf <<CONF
 PermitRootLogin no
 PasswordAuthentication no
@@ -47,10 +48,10 @@ ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow 443/udp
-ufw allow "$DJ_PORT"/tcp comment "AzuraCast DJ ao vivo"
+ufw allow "$DJ_PORT"/tcp comment "AzuraCast live DJ"
 ufw --force enable
 
-echo "==> fail2ban (bloqueia força bruta no SSH)"
+echo "==> fail2ban (blocks SSH brute force)"
 cat > /etc/fail2ban/jail.d/sshd.local <<CONF
 [sshd]
 enabled = true
@@ -65,10 +66,10 @@ if ! command -v docker >/dev/null; then
 fi
 usermod -aG docker "$USER_NAME"
 
-echo "==> Bloqueando acesso externo às portas internas do AzuraCast"
-# O Docker ignora o ufw para portas publicadas. A cadeia DOCKER-USER resolve:
-# 8080/8443 (painel interno, só o Caddy usa) e 8000-8499 (Icecast direto,
-# os ouvintes usam /listen pelo HTTPS) ficam fechadas para fora, menos a porta do DJ.
+echo "==> Blocking external access to AzuraCast's internal ports"
+# Docker bypasses ufw for published ports. The DOCKER-USER chain fixes that:
+# 8080/8443 (panel, only Caddy uses it), 2022 (SFTP) and 8000-8499 (raw Icecast;
+# listeners use /listen over HTTPS) are closed to the outside, except the DJ port.
 cat > /usr/local/sbin/radio-tora-firewall.sh <<SCRIPT
 #!/usr/bin/env bash
 set -e
@@ -85,7 +86,7 @@ SCRIPT
 chmod 700 /usr/local/sbin/radio-tora-firewall.sh
 cat > /etc/systemd/system/radio-tora-firewall.service <<UNIT
 [Unit]
-Description=Rádio Tora - bloqueia portas internas publicadas pelo Docker
+Description=Rádio Tora - block internal ports published by Docker
 After=docker.service
 Requires=docker.service
 
@@ -101,6 +102,6 @@ systemctl daemon-reload
 systemctl enable --now radio-tora-firewall.service
 
 echo
-echo "Pronto! Antes de fechar esta sessão, teste em OUTRO terminal:"
-echo "  ssh $USER_NAME@<ip-da-vps>"
-echo "Próximo passo: docs/deploy.md, seção AzuraCast."
+echo "Done! Before closing this session, test in ANOTHER terminal:"
+echo "  ssh $USER_NAME@<vps-ip>"
+echo "Next step: docs/deployment.md, section 4 (AzuraCast)."

@@ -8,16 +8,16 @@ export type ScheduleConfig = {
   station: string;
   timeZone: string;
   autoDjName: string;
-  /** Por quanto tempo a agenda fica em cache. */
+  /** How long the schedule stays cached. */
   ttlMs?: number;
 };
 
 const clip = (s: string | undefined, max: number) => (s ?? '').trim().slice(0, max);
 
 /**
- * A programação é montada no AzuraCast (playlists e horários dos locutores)
- * e só lida aqui. Cache de 5 minutos: o AzuraCast recebe no máximo
- * 1 consulta a cada 5 min, não importa quantos visitantes existam.
+ * The schedule is built in AzuraCast (playlists and DJ slots) and only read
+ * here. 5-minute cache: AzuraCast gets at most one request every 5 min, no
+ * matter how many visitors there are.
  */
 export class ScheduleService {
   private items: AzuraScheduleItem[] = [];
@@ -33,7 +33,7 @@ export class ScheduleService {
     return this.cfg.ttlMs ?? 5 * 60_000;
   }
 
-  /** Atualiza o cache se estiver velho. Nunca lança: em erro, mantém o último. */
+  /** Refreshes the cache when stale. Never throws: on error, keeps the last one. */
   async refresh(force = false): Promise<void> {
     if (!this.cfg.azuracastUrl) return;
     if (!force && Date.now() - this.fetchedAt < this.ttl) return;
@@ -44,7 +44,7 @@ export class ScheduleService {
         this.items = await this.fetcher(url, this.cfg.station);
         this.fetchedAt = Date.now();
       } catch (err) {
-        // tenta de novo em 1 min, não a cada requisição
+        // retry in 1 min, not on every request
         this.fetchedAt = Date.now() - this.ttl + 60_000;
         logger.warn('azuracast_schedule_failed', { error: String(err) });
       } finally {
@@ -54,7 +54,7 @@ export class ScheduleService {
     return this.inFlight;
   }
 
-  /** Itens que começam hoje (fuso da rádio) ou que estão no ar agora. */
+  /** Items starting today (radio's timezone) or on air right now. */
   today(now = new Date()): ScheduleSlot[] {
     const today = zonedParts(this.cfg.timeZone, now).day;
     const nowSec = now.getTime() / 1000;
@@ -70,7 +70,7 @@ export class ScheduleService {
       .map((i) => this.toSlot(i, nowSec));
   }
 
-  /** Programa no ar agora (usado no "tocando agora"). */
+  /** Show on air right now (used by now-playing). */
   current(now = new Date()): ScheduleSlot | null {
     const nowSec = now.getTime() / 1000;
     const item = this.items.find((i) => i.start_timestamp <= nowSec && nowSec < i.end_timestamp);

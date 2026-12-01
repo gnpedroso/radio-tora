@@ -62,7 +62,7 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
         Recado <span className="opcional">(opcional)</span>
         <input name="message" maxLength={LIMITS.message} placeholder="Feliz Natal, lenhadores!" />
       </label>
-      {/* Honeypot: invisível para pessoas, bots costumam preencher. */}
+      {/* Honeypot: invisible to people, bots tend to fill it. */}
       <label className="hp" aria-hidden="true">
         Site
         <input name="website" tabIndex={-1} autoComplete="off" />

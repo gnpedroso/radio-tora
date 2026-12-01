@@ -4,7 +4,7 @@ import { ScheduleService } from '../src/modules/schedule/service';
 import { setup } from './helpers';
 
 const TZ = 'America/Sao_Paulo';
-// 1º de dezembro de 2026, 15:00 em Brasília (= 18:00 UTC)
+// 2026-12-01, 15:00 in Brasília (= 18:00 UTC)
 const NOW = new Date('2026-12-01T18:00:00Z');
 const at = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 
@@ -31,7 +31,7 @@ const items: AzuraScheduleItem[] = [
     start_timestamp: at('2026-12-02T13:00:00Z'),
     end_timestamp: at('2026-12-02T15:00:00Z'),
   },
-  // começou ontem e ainda está no ar? (não; termina antes de agora)
+  // started yesterday, still on air? (no; it ends before now)
   {
     id: 4,
     type: 'playlist',
@@ -52,8 +52,8 @@ const service = (fetcher = async () => items) =>
     fetcher,
   );
 
-describe('programação do AzuraCast', () => {
-  test('mostra só os itens de hoje, no horário de Brasília', async () => {
+describe('AzuraCast schedule', () => {
+  test("shows only today's items, in Brasília time", async () => {
     const s = service();
     await s.refresh();
     const today = s.today(NOW);
@@ -73,13 +73,13 @@ describe('programação do AzuraCast', () => {
     });
   });
 
-  test('identifica o programa no ar', async () => {
+  test('identifies the show on air', async () => {
     const s = service();
     await s.refresh();
     expect(s.current(NOW)?.show).toBe('Serra Natalina');
   });
 
-  test('usa cache: não chama o AzuraCast a cada visita', async () => {
+  test('uses the cache: does not call AzuraCast on every visit', async () => {
     let calls = 0;
     const s = service(async () => {
       calls++;
@@ -90,7 +90,7 @@ describe('programação do AzuraCast', () => {
     expect(calls).toBe(1);
   });
 
-  test('se o AzuraCast cair, mantém a última agenda', async () => {
+  test('keeps the last schedule if AzuraCast goes down', async () => {
     let fail = false;
     const s = service(async () => {
       if (fail) throw new Error('down');
@@ -102,7 +102,7 @@ describe('programação do AzuraCast', () => {
     expect(s.today(NOW)).toHaveLength(2);
   });
 
-  test('rota /schedule/today responde mesmo sem AzuraCast', async () => {
+  test('/schedule/today answers even without AzuraCast', async () => {
     const ctx = setup();
     const res = await ctx.app.request('/schedule/today');
     expect(res.status).toBe(200);

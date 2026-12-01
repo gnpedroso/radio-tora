@@ -1,38 +1,69 @@
-# API da Rádio Tora
+# API reference
 
-Base: `https://api.radiotora.com.br`. Respostas em JSON. Erros sempre como `{ "error": "mensagem" }`.
-Formatos exatos: `packages/shared/src/schemas.ts`.
+Base URL: `https://api.radiotora.com.br`. JSON everywhere. Errors are always
+`{ "error": "<message>" }`; messages are in Brazilian Portuguese because the website shows them
+to listeners. Exact shapes: `packages/shared/src/schemas.ts`.
 
-## Público
+## Public
 
-| Método | Rota                  | Descrição                                                                                                                 |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/health`             | `{ ok, db, radioOnline }`                                                                                                 |
-| GET    | `/now-playing`        | Tocando agora (`NowPlaying`). Cache 5s.                                                                                   |
-| GET    | `/now-playing/stream` | SSE. Evento `now-playing` a cada mudança, `ping` a cada 25s.                                                              |
-| GET    | `/schedule/today`     | Programação de hoje, lida do AzuraCast: `{ timeZone, slots[] }`. Slot: `{ id, start, end, show, presenter, live, isNow }` |
-| GET    | `/team`               | `{ members[] }`                                                                                                           |
-| GET    | `/ranking`            | Ajudantes dos últimos 30 dias `{ period, entries[] }`                                                                     |
-| POST   | `/letters`            | Envia cartinha. Corpo: `{ nick, song, message?, website? }` → `201 { ok, id }`                                            |
+| Method | Route                 | Description                                                                                                                |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`             | `{ ok, db, radioOnline }` (503 if the database is unavailable)                                                             |
+| GET    | `/now-playing`        | Current song, presenter and stream URL (`NowPlaying`). Cached 5 s.                                                         |
+| GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect). |
+| GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`        |
+| GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                        |
+| GET    | `/ranking`            | "Ajudantes" (top letter senders, last 30 days): `{ period, entries: [{ nick, letters }] }`                                 |
+| POST   | `/letters`            | Send a letter. Body `{ nick, song, message?, website? }` → `201 { ok, id }`                                                |
 
-Se `DISCORD_WEBHOOK_URL` estiver configurado, cada cartinha aceita também é postada no canal do Discord.
+`website` is a honeypot: humans leave it empty; if filled, the API pretends success and stores
+nothing.
 
-Códigos de `/letters`: `400` dados inválidos · `409` música repetida · `413` grande demais ·
-`429` limite atingido (veja `Retry-After`).
+`POST /letters` status codes: `400` invalid data or not JSON · `409` same song requested
+recently · `413` body too large · `429` rate limited (see `Retry-After`).
 
-## Admin (cabeçalho `Authorization: Bearer <ADMIN_TOKEN>`)
+Accepted letters are also posted to Discord when `DISCORD_WEBHOOK_URL` is set.
 
-| Método | Rota                                             | Descrição                                               |
-| ------ | ------------------------------------------------ | ------------------------------------------------------- |
-| GET    | `/admin/letters?status=new&limit=50&before=<id>` | Lista cartinhas (mais novas primeiro)                   |
-| PATCH  | `/admin/letters/:id`                             | `{ status: "read" \| "played" \| "rejected" \| "new" }` |
-| PUT    | `/admin/team`                                    | Substitui a equipe: `{ members: [{ nick, role }] }`     |
+## Admin
 
-Exemplo:
+Header: `Authorization: Bearer <ADMIN_TOKEN>` (from `infra/.env.api`). Responses are
+`Cache-Control: no-store`.
+
+| Method | Route                                            | Description                                                               |
+| ------ | ------------------------------------------------ | ------------------------------------------------------------------------- |
+| GET    | `/admin/letters?status=new&limit=50&before=<id>` | List letters, newest first. `status`: `new`, `read`, `played`, `rejected` |
+| PATCH  | `/admin/letters/:id`                             | `{ "status": "read" \| "played" \| "rejected" \| "new" }`                 |
+| PUT    | `/admin/team`                                    | Replace the team: `{ "members": [{ "nick": "...", "role": "..." }] }`     |
 
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://api.radiotora.com.br/admin/letters?status=new"
+TOKEN=$(grep ^ADMIN_TOKEN ~/radio-tora/infra/.env.api | cut -d= -f2)
+curl -s -H "Authorization: Bearer $TOKEN" "https://api.radiotora.com.br/admin/letters?status=new"
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"members":[{"nick":"SomeNick","role":"Locutor"}]}' https://api.radiotora.com.br/admin/team
 ```
 
-A programação não tem rota de escrita: ela é editada no painel do AzuraCast
-(playlists agendadas e horários dos locutores).
+There is no write route for the schedule: it is edited in AzuraCast (scheduled playlists and DJ
+slots).
+
+## Configuration
+
+Environment variables (validated at startup in `apps/api/src/env.ts`; the process exits with a
+list of problems if anything is wrong):
+
+| Variable                      | Default                    | Production source                  | Notes                                        |
+| ----------------------------- | -------------------------- | ---------------------------------- | -------------------------------------------- |
+| `NODE_ENV`                    | `development`              | compose                            | `production` enforces https origins/URLs     |
+| `PORT` / `HOST`               | `3000` / `0.0.0.0`         | image                              |                                              |
+| `DATABASE_PATH`               | `./data/radio-tora.sqlite` | image (`/data/...`, Docker volume) |                                              |
+| `CORS_ORIGINS`                | `http://localhost:5173`    | compose                            | comma-separated, no `*` in production        |
+| `TRUST_PROXY`                 | `false`                    | compose (`true`)                   | read `X-Forwarded-For` only behind Caddy     |
+| `ADMIN_TOKEN`                 | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
+| `IP_HASH_SECRET`              | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
+| `AZURACAST_URL`               | empty                      | compose (`http://azuracast`)       | http allowed only for internal hosts         |
+| `AZURACAST_STATION`           | `radio_tora`               | compose                            | letters, digits, `-`, `_` only               |
+| `STREAM_URL`                  | AzuraCast's `listen_url`   | compose                            | public stream URL listeners play             |
+| `NOW_PLAYING_INTERVAL_MS`     | `10000`                    | compose                            | 3 000–120 000                                |
+| `TIMEZONE`                    | `America/Sao_Paulo`        | compose                            |                                              |
+| `AUTODJ_NAME` / `AUTODJ_SHOW` | `AutoDJ` / `Tora Non-Stop` | compose                            | shown when nobody is live                    |
+| `DISCORD_WEBHOOK_URL`         | empty (off)                | `.env.api`                         | must be a `discord.com/api/webhooks/...` URL |
+| `LETTER_RETENTION_DAYS`       | `90`                       | compose                            | 1–365                                        |

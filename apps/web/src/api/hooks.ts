@@ -20,8 +20,8 @@ export const keys = {
 };
 
 /**
- * "Tocando agora": tempo real via SSE. Se o SSE cair, a consulta normal
- * (a cada 15s) segura as pontas até ele voltar.
+ * Now playing: real time over SSE. If SSE drops, regular polling
+ * (every 15 s) covers until it comes back.
  */
 export function useNowPlaying() {
   const qc = useQueryClient();
@@ -35,7 +35,7 @@ export function useNowPlaying() {
         const parsed = nowPlayingSchema.safeParse(JSON.parse((ev as MessageEvent<string>).data));
         if (parsed.success) qc.setQueryData(keys.nowPlaying, parsed.data);
       } catch {
-        /* ignora mensagem malformada */
+        /* ignore malformed message */
       }
     });
     es.onopen = () => setStreaming(true);

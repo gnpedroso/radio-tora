@@ -1,4 +1,4 @@
-/** Dias que faltam até a data (no fuso de Brasília). 0 no próprio dia. */
+/** Days left until the given date (in the given timezone). 0 on the day itself. */
 export function daysUntil(month: number, day: number, timeZone: string, now = new Date()): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,

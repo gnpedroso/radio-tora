@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
   build: {
-    sourcemap: false, // não publicar o código-fonte original
+    sourcemap: false, // do not publish the original source
     target: 'es2022',
   },
 });

@@ -11,7 +11,7 @@ export const LETTER_RULES = {
   duplicateWindowMs: 6 * HOUR,
 } as const;
 
-/** Palavras bloqueadas (minúsculas, sem acento). Edite à vontade. */
+/** Blocked words (lowercase, no accents). Edit freely. */
 const BLOCKLIST: string[] = [];
 
 const normalize = (s: string) =>
@@ -30,7 +30,7 @@ export class LettersService {
     const input = letterInputSchema.parse(raw);
 
     if (input.website) {
-      // Honeypot preenchido: finge sucesso para não ensinar o bot.
+      // Honeypot filled: pretend success so the bot learns nothing.
       logger.warn('letter_honeypot', { ipHash });
       return {
         id: 0,

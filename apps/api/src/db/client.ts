@@ -6,7 +6,7 @@ import { migrations } from './migrations';
 
 export type DB = Database;
 
-/** Abre o SQLite com configurações seguras e aplica as migrações pendentes. */
+/** Opens SQLite with safe settings and applies pending migrations. */
 export function openDatabase(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path, { create: true, strict: true });

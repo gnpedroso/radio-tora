@@ -1,4 +1,4 @@
-/** localStorage pode falhar (modo privado, bloqueios). Nunca deixe isso quebrar a página. */
+/** localStorage can fail (private mode, blocking). Never let that break the page. */
 export const storage = {
   get(key: string): string | null {
     try {
@@ -11,7 +11,7 @@ export const storage = {
     try {
       window.localStorage.setItem(key, value);
     } catch {
-      /* ignora */
+      /* ignore */
     }
   },
 };

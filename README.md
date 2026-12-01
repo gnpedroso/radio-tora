@@ -1,50 +1,61 @@
-# 🪓 Rádio Tora
+# Rádio Tora
 
-A rádio da carpintaria do Habbo Hotel. Site em React (Vercel), API em Bun + Hono e áudio pelo
-AzuraCast numa VPS no Brasil.
+Fan web radio for the carpentry room ("carpintaria") of Habbo Hotel Brazil.
 
-> Arquitetura, convenções e regras de segurança: **[CLAUDE.md](CLAUDE.md)**.
+- **Website:** https://www.radiotora.com.br (React + Vite on Vercel)
+- **API:** https://api.radiotora.com.br (Bun + Hono + SQLite on a VPS in São Paulo)
+- **Radio:** https://radio.radiotora.com.br (AzuraCast: Icecast + AutoDJ + live DJs)
 
-## Rodando na sua máquina
+Architecture, conventions and security rules: **[CLAUDE.md](CLAUDE.md)**.
 
-Pré-requisito: [Bun](https://bun.sh) 1.4+.
+## Documentation
+
+| Document                                               | What's inside                                                                                                              |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| [docs/inventory.md](docs/inventory.md)                 | Every real value: domains, DNS records, server, ports, paths, accounts, where secrets live                                 |
+| [docs/deployment.md](docs/deployment.md)               | Step-by-step production setup from zero (VPS, hardening, AzuraCast, domain/DNS, GitHub, API + Caddy, Vercel, auto-deploys) |
+| [docs/operations.md](docs/operations.md)               | Day-to-day runbook: deploys, AzuraCast, DJs, secrets, moderation, backups, troubleshooting                                 |
+| [docs/local-development.md](docs/local-development.md) | Running everything on your machine, registry setup, local AzuraCast                                                        |
+| [docs/security.md](docs/security.md)                   | Threat model, defenses, privacy (LGPD), pre-release checklist                                                              |
+| [docs/api.md](docs/api.md)                             | API routes and configuration variables                                                                                     |
+| [docs/decisions.md](docs/decisions.md)                 | Why each choice was made                                                                                                   |
+| [docs/roadmap.md](docs/roadmap.md)                     | What's done and what's next                                                                                                |
+
+## Quick start (local)
+
+Requires [Bun](https://bun.sh) 1.4+.
 
 ```bash
 bun install
-cp apps/api/.env.example apps/api/.env      # gere os segredos com: openssl rand -hex 32
+cp apps/api/.env.example apps/api/.env      # then generate secrets: see docs/local-development.md
 cp apps/web/.env.example apps/web/.env
-bun --cwd apps/api run seed                 # equipe de exemplo
-bun run dev                                 # site em http://localhost:5173, API em :3000
+bun --cwd apps/api run seed
+bun run dev                                 # website http://localhost:5173, API :3000
 ```
 
-Sem AzuraCast configurado, o site abre normalmente: rádio "fora do ar" e programação vazia
-(a programação é montada no AzuraCast). Sem webhook do Discord, as cartinhas ficam só no banco.
+## Commands
 
-## Comandos
+| Command          | What                                                       |
+| ---------------- | ---------------------------------------------------------- |
+| `bun run dev`    | API + website in development mode                          |
+| `bun run check`  | lint + typecheck + tests + build (run before every commit) |
+| `bun run test`   | API tests                                                  |
+| `bun run format` | format code and organize imports                           |
 
-| Comando          | O que faz                                                 |
-| ---------------- | --------------------------------------------------------- |
-| `bun run dev`    | API + site em modo desenvolvimento                        |
-| `bun run check`  | lint + tipos + testes + build (rode antes de cada commit) |
-| `bun run test`   | testes da API                                             |
-| `bun run format` | formata o código                                          |
-
-## Documentação
-
-- [docs/azuracast-local.md](docs/azuracast-local.md): AzuraCast na sua máquina para testar
-- [docs/deploy.md](docs/deploy.md): colocar no ar (VPS no Brasil, AzuraCast, API, Vercel, domínio)
-- [docs/seguranca.md](docs/seguranca.md): como a rádio se protege e checklist
-- [docs/api.md](docs/api.md): rotas da API
-- [docs/roadmap.md](docs/roadmap.md): próximas etapas
-
-## Estrutura
+## Repository layout
 
 ```
-apps/web         site (React + Vite)          → Vercel
-apps/api         API (Bun + Hono + SQLite)    → VPS (Docker)
-packages/shared  contratos (Zod) usados pelos dois
-infra            docker-compose, Caddy e scripts da VPS
-docs             documentação
+apps/web         website (React + Vite)          → Vercel
+apps/api         API (Bun + Hono + SQLite)       → VPS (Docker)
+packages/shared  Zod contracts shared by both
+infra            docker-compose, Caddyfile, server scripts, local AzuraCast
+docs             documentation
 ```
 
-Fã-site sem ligação oficial com a Sulake/Habbo.
+## Deploying
+
+Push to `main`. CI runs lint, typecheck, tests and builds; if everything passes, Vercel publishes
+the website and the `deploy` job updates the API on the VPS. Details:
+[docs/deployment.md §10](docs/deployment.md#10-automatic-deploys-github-actions).
+
+Fan site, not affiliated with Sulake/Habbo.

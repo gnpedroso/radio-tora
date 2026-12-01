@@ -2,7 +2,7 @@ import { HABBO_NICK_REGEX, habboAvatarUrl } from '@radio-tora/shared';
 import { useState } from 'react';
 import { config } from '../lib/config';
 
-/** Avatar oficial do Habbo. Nicks inválidos ou sem avatar mostram um espaço vazio. */
+/** Official Habbo avatar. Invalid nicks or missing avatars render an empty box. */
 export function HabboAvatar({
   nick,
   size = 'l',

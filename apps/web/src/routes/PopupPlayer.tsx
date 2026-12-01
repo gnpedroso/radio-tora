@@ -2,7 +2,7 @@ import { Lights } from '../components/Header';
 import { NowPlayingCard } from '../components/NowPlayingCard';
 import { config } from '../lib/config';
 
-/** Janela pequena para deixar aberta ao lado do Habbo. */
+/** Small window to keep open next to the Habbo client. */
 export function PopupPlayer() {
   return (
     <div className="popup">

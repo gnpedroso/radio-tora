@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# Backup do banco da API (SQLite). Agende no cron do usuário:
+# Backup of the API database (SQLite). Schedule it in tora's crontab:
 #   15 4 * * * /home/tora/radio-tora/infra/scripts/backup.sh >> /home/tora/backup.log 2>&1
-# Guarda 14 dias. Copie a pasta de backups para fora da VPS de vez em quando.
-# O AzuraCast tem backup próprio: Administração > Backups.
+# Keeps 14 days. Copy the backup folder off the VPS from time to time.
+# AzuraCast has its own backups: Administration > Backups.
+# Restore procedure: docs/operations.md, "Backups".
 # ------------------------------------------------------------------
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,6 +12,7 @@ DEST="${BACKUP_DIR:-$HOME/backups/radio-tora}"
 STAMP="$(date +%Y-%m-%d_%H%M)"
 mkdir -p "$DEST" && chmod 700 "$DEST"
 
+# VACUUM INTO makes a consistent copy while the API keeps running.
 docker compose exec -T api bun -e "
   const { Database } = require('bun:sqlite');
   const db = new Database('/data/radio-tora.sqlite');

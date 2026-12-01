@@ -1,4 +1,4 @@
-/** Data "AAAA-MM-DD" e hora "HH:MM" de um instante, no fuso da rádio. */
+/** "YYYY-MM-DD" date and "HH:MM" time of an instant, in the given timezone. */
 export function zonedParts(timeZone: string, date = new Date()): { day: string; time: string } {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,

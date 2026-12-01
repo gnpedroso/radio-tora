@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Janela no estilo do Habbo: fundo preto, borda branca, barra de título. */
+/** Habbo-style window: black background, white border, title bar. */
 export function Window({
   title,
   subtitle,

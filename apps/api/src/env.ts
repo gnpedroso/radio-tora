@@ -10,8 +10,11 @@ const bool = z
 const secret = (name: string) =>
   z
     .string()
-    .min(32, `${name} precisa ter pelo menos 32 caracteres (use: openssl rand -hex 32)`)
-    .refine((v) => !v.startsWith('troque-por'), `${name} ainda está com o valor de exemplo`);
+    .min(32, `${name} must be at least 32 characters (use: openssl rand -hex 32)`)
+    .refine(
+      (v) => !v.startsWith('change-me') && !v.startsWith('troque-por'),
+      `${name} still has the example value`,
+    );
 
 const schema = z
   .object({
@@ -38,7 +41,7 @@ const schema = z
       .pipe(z.url().optional()),
     AZURACAST_STATION: z
       .string()
-      .regex(/^[a-z0-9_-]+$/i, 'Use só letras, números, - e _')
+      .regex(/^[a-z0-9_-]+$/i, 'Use only letters, digits, - and _')
       .default('radio_tora'),
     STREAM_URL: z
       .string()
@@ -58,7 +61,7 @@ const schema = z
           .string()
           .regex(
             /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/,
-            'Use a URL de webhook do Discord (https://discord.com/api/webhooks/...)',
+            'Use a Discord webhook URL (https://discord.com/api/webhooks/...)',
           )
           .optional(),
       ),
@@ -68,18 +71,18 @@ const schema = z
     if (env.NODE_ENV !== 'production') return;
     for (const key of ['AZURACAST_URL', 'STREAM_URL'] as const) {
       const value = env[key];
-      // Exceção: chamada interna na própria VPS (API -> AzuraCast pela rede do Docker).
+      // Exception: internal call on the VPS itself (API -> AzuraCast over the Docker network).
       const internal =
         key === 'AZURACAST_URL' && value && INTERNAL_HOSTS.has(new URL(value).hostname);
       if (value && !internal && !value.startsWith('https://')) {
-        ctx.addIssue({ code: 'custom', path: [key], message: 'Em produção use https://' });
+        ctx.addIssue({ code: 'custom', path: [key], message: 'In production use https://' });
       }
     }
     if (env.CORS_ORIGINS.some((o) => o === '*' || !o.startsWith('https://'))) {
       ctx.addIssue({
         code: 'custom',
         path: ['CORS_ORIGINS'],
-        message: 'Em produção liste só domínios https:// (nunca *)',
+        message: 'In production list only https:// origins (never *)',
       });
     }
   });
@@ -90,7 +93,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const parsed = schema.safeParse(source);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
-    throw new Error(`Configuração inválida:\n${issues.join('\n')}`);
+    throw new Error(`Invalid configuration:\n${issues.join('\n')}`);
   }
   return parsed.data;
 }

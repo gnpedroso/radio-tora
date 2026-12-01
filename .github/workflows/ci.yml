@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Em PRs, um push novo cancela o anterior. Na main, nunca cancela (não interrompe deploy).
+  # On PRs a new push cancels the previous run. On main it never cancels (never interrupts a deploy).
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
-      - name: Auditoria de dependências
+      - name: Dependency audit
         run: bun audit --audit-level=high
         continue-on-error: true
 
@@ -40,9 +40,9 @@ jobs:
       - run: docker build -f apps/api/Dockerfile -t radio-tora-api .
 
   # ----------------------------------------------------------------
-  # Deploy da API na VPS. Só roda em push na main e só se tudo acima
-  # passou. A chave usada só consegue executar infra/scripts/deploy.sh
-  # (comando forçado no authorized_keys da VPS). Veja docs/deploy.md.
+  # API deploy to the VPS. Runs only on pushes to main and only if every
+  # job above passed. The key can only execute infra/scripts/deploy.sh
+  # (forced command in the VPS authorized_keys). See docs/deployment.md §10.
   # ----------------------------------------------------------------
   deploy:
     runs-on: ubuntu-latest
@@ -54,14 +54,14 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 15
     steps:
-      - name: Deploy na VPS
+      - name: Deploy to the VPS
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           HOST: ${{ secrets.VPS_HOST }}
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$HOST" ]; then
-            echo "::notice::Deploy automático ainda não configurado (faltam secrets). Pulando."
+            echo "::notice::Automatic deploy not configured yet (missing secrets). Skipping."
             exit 0
           fi
           install -m 700 -d ~/.ssh

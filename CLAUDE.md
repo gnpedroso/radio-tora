@@ -1,163 +1,176 @@
 # CLAUDE.md — Rádio Tora
 
-Guia para quem (pessoa ou IA) for trabalhar neste repositório. Leia antes de mudar qualquer coisa.
+Guide for anyone (human or AI) working in this repository. Read it before changing anything.
 
-## O que é
+## What it is
 
-A **Rádio Tora** é uma web rádio de fãs do Habbo Hotel (BR), ligada ao quarto da carpintaria.
-Público pequeno (até ~50 ouvintes simultâneos). Prioridades, nesta ordem:
-**segurança → simplicidade → custo baixo → visual fiel ao design**.
+**Rádio Tora** is a fan web radio for Habbo Hotel Brazil, tied to the carpentry room.
+Small audience (up to ~50 concurrent listeners). Priorities, in this order:
+**security → simplicity → low cost → faithful to the design**.
 
-Visual: tema "A4 · Natal na Carpintaria" — madeira em pixel, janelas pretas com borda branca
-no estilo do Habbo, neve, luzinhas e fita vermelha. O tema de Natal liga/desliga por variável
-de ambiente (`VITE_CHRISTMAS`).
+Look: theme "A4 · Natal na Carpintaria": pixel-art wood, black Habbo-style windows with white
+borders, snow, string lights and a red ribbon. The Christmas layer is toggled by `VITE_CHRISTMAS`.
 
-## Arquitetura
+## Architecture
 
 ```
-Vercel (grátis)                      VPS no Brasil (São Paulo, Ubuntu 24.04, 4 GB)
-┌───────────────────┐  HTTPS / SSE   ┌──────────────────────────────────────────────┐
-│ apps/web          │ ─────────────► │ Caddy :80/:443 (HTTPS automático)            │
-│ React + Vite + TS │                │  ├─ api.<domínio>   → apps/api (Bun + Hono)  │
-│ site + /player    │                │  │                     └─ SQLite (volume)     │
-└───────────────────┘                │  └─ radio.<domínio> → AzuraCast (rede Docker) │
-         │      áudio (stream)       │        Icecast + AutoDJ (Liquidsoap) + painel │
-         └─────────────────────────► │  DJ ao vivo: porta 8005 (BUTT/Mixxx)          │
-                                     └──────────────────────────────────────────────┘
+Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 GB)
+┌───────────────────┐  HTTPS / SSE   ┌───────────────────────────────────────────────┐
+│ apps/web          │ ─────────────► │ Caddy :80/:443 (automatic HTTPS)              │
+│ React + Vite + TS │                │  ├─ api.<domain>   → apps/api (Bun + Hono)    │
+│ site + /player    │                │  │                    └─ SQLite (volume)       │
+└───────────────────┘                │  └─ radio.<domain> → AzuraCast (Docker net)    │
+         │      audio (stream)       │       Icecast + AutoDJ (Liquidsoap) + panel   │
+         └─────────────────────────► │  Live DJ input: port 8005 (BUTT/Mixxx)        │
+                                     └───────────────────────────────────────────────┘
 ```
 
-- **Áudio**: AzuraCast (open source) instalado com o instalador oficial em `/var/azuracast`,
-  com portas 8080/8443 fechadas para fora (usadas só por túnel SSH). Caddy e API entram na rede
-  Docker do AzuraCast (`azuracast_default`) e falam com o container `azuracast:80` direto.
-  Ouvintes tocam o stream por `https://radio.<domínio>/listen/...`.
-- **API** (`apps/api`): Bun + Hono. Faz cache do "tocando agora" (1 consulta a cada 10s) e da
-  agenda (a cada 5 min) do AzuraCast, independente do número de ouvintes, e repassa o "tocando
-  agora" em tempo real via SSE. Guarda cartinhas e equipe no SQLite e, se configurado, manda cada
-  cartinha para um canal privado do Discord (webhook).
-- **Fonte da verdade da programação = AzuraCast.** Playlists agendadas (AutoDJ) e horários dos
-  locutores são montados no painel do AzuraCast; o site só lê. Não existe tabela de programação.
-- **Sem login no site** (decisão do "caminho enxuto"): a equipe lê as cartinhas no Discord e
-  transmite/agenda pelo AzuraCast, que já tem login próprio.
-- **Front** (`apps/web`): React 19 + Vite + TanStack Query, hospedado na Vercel.
-  Duas telas: `/` (site) e `/player` (janela pop-up para usar ao lado do Habbo).
-- **Contratos** (`packages/shared`): schemas Zod e tipos usados pelo front E pelo back.
-  Qualquer mudança no formato da API começa aqui.
+- **Audio:** AzuraCast (open source), installed with the official installer in `/var/azuracast`,
+  ports 8080/8443 closed to the internet (SSH tunnel only). Caddy and the API join AzuraCast's
+  Docker network (`azuracast_default`) and talk to the `azuracast:80` container directly.
+  Listeners play `https://radio.<domain>/listen/radio_tora/radio.mp3`.
+- **API** (`apps/api`): Bun + Hono. Caches AzuraCast's now-playing (one request every 10 s) and
+  schedule (every 5 min) regardless of listener count, and pushes now-playing in real time over
+  SSE. Stores letters ("cartinhas") and the team in SQLite and, if configured, posts each letter
+  to a private Discord channel (webhook).
+- **AzuraCast is the source of truth for the schedule.** Scheduled playlists (AutoDJ) and DJ
+  slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
+- **No login on the website** ("lean path"): the team reads letters in Discord and
+  broadcasts/schedules in AzuraCast, which has its own accounts.
+- **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Two screens: `/` (site)
+  and `/player` (pop-up to keep open next to the Habbo client).
+- **Contracts** (`packages/shared`): Zod schemas and types used by both web and API. Any change
+  to an API shape starts here.
 
-### Estrutura de pastas
+Real values (domains, IP, ports, names): [docs/inventory.md](docs/inventory.md).
+Why things are this way: [docs/decisions.md](docs/decisions.md).
+
+### Folder layout
 
 ```
 apps/
   api/
     src/
-      index.ts            # sobe o servidor, jobs (limpeza), desligamento limpo
-      app.ts              # monta o Hono: middlewares de segurança + rotas (testável)
-      env.ts              # validação das variáveis de ambiente (falha cedo se algo errado)
-      db/                 # client.ts (SQLite + migrações), migrations.ts, seed.ts, seed-data.ts
-      lib/                # azuracast (fetch seguro), auth, rate-limit, client-ip, crypto, errors, logger, time
-      modules/<recurso>/  # repository.ts (SQL) → service.ts (regras) → routes.ts (HTTP)
-        now-playing/      # cache + SSE do "tocando agora"
-        schedule/         # agenda lida do AzuraCast (cache 5 min)
-        letters/          # cartinhas + discord.ts (webhook)
+      index.ts            # starts the server, jobs (retention purge), graceful shutdown
+      app.ts              # builds the Hono app: security middleware + routes (testable)
+      env.ts              # environment validation (fails fast)
+      db/                 # client.ts (SQLite + migrations), migrations.ts, seed.ts, seed-data.ts
+      lib/                # azuracast (safe fetch), auth, rate-limit, client-ip, crypto, errors, logger, time
+      modules/<resource>/ # repository.ts (SQL) → service.ts (rules) → routes.ts (HTTP)
+        now-playing/      # cache + SSE
+        schedule/         # AzuraCast schedule (5-min cache)
+        letters/          # letters + discord.ts (webhook)
         team/  ranking/  admin/  health/
-    tests/                # bun test (usa app.request, banco :memory:)
+    tests/                # bun test (app.request, in-memory SQLite)
     Dockerfile
   web/
     src/
-      api/                # client.ts (fetch + validação Zod), hooks.ts (TanStack Query + SSE)
-      player/             # AudioProvider: um único <audio> para o site todo
-      components/         # Window (janela Habbo), NowPlayingCard, LetterForm, Blocks, ...
-      routes/             # Home (/) e PopupPlayer (/player)
-      lib/                # config, storage seguro, tempo
-      styles/theme.css    # tokens de cor + todos os estilos (tema A4)
-    vercel.json           # cabeçalhos de segurança (CSP etc.) e rewrite do /player
-packages/shared/src/      # schemas.ts (contratos), habbo.ts (regras de nick, URL de avatar)
-infra/                    # docker-compose (api + caddy), Caddyfile, scripts da VPS
-  local/                  # AzuraCast local para testes (portas só em 127.0.0.1)
-docs/                     # deploy, segurança, API, roadmap
+      api/                # client.ts (fetch + Zod validation), hooks.ts (TanStack Query + SSE)
+      player/             # AudioProvider: a single <audio> for the whole site
+      components/         # Window (Habbo window), NowPlayingCard, LetterForm, Blocks, ...
+      routes/             # Home (/) and PopupPlayer (/player)
+      lib/                # config, safe storage, time
+      styles/theme.css    # color tokens + all styles (A4 theme)
+    vercel.json           # security headers (CSP etc.), /player rewrite, install/build commands
+packages/shared/src/      # schemas.ts (contracts), habbo.ts (nick rules, avatar URL)
+infra/
+  docker-compose.yml      # production API + Caddy (non-secret config lives here)
+  Caddyfile               # HTTPS reverse proxy for api. and radio.
+  scripts/                # setup-server.sh, deploy.sh, backup.sh
+  local/                  # local AzuraCast for testing (ports bound to 127.0.0.1)
+docs/                     # inventory, deployment, operations, local dev, security, API, decisions, roadmap
 ```
 
-### Fluxos principais
+### Main flows
 
-- **Tocando agora**: `NowPlayingService` consulta `GET {AZURACAST_URL}/api/nowplaying/{estação}`
-  → normaliza para `NowPlaying` (schema em `shared`) → guarda em memória → notifica inscritos.
-  O front abre `EventSource(/now-playing/stream)`; se cair, consulta `/now-playing` a cada 15s.
-- **Cartinha**: formulário → `POST /letters` → validação Zod (shared) → regras anti-abuso
-  (`LettersService`) → SQLite → fila do `DiscordNotifier` (se `DISCORD_WEBHOOK_URL` existir).
-  Falha no Discord nunca afeta quem enviou. Ranking "Ajudantes" = contagem por nick nos últimos
-  30 dias, ignorando rejeitadas. Moderação por `/admin/letters` (token, pelo terminal).
-- **Programação**: `ScheduleService` lê `GET {AZURACAST_URL}/api/station/{estação}/schedule`,
-  guarda 5 min em memória e devolve os itens de hoje no fuso `America/Sao_Paulo`. O item no ar
-  dá o nome do programa no "tocando agora". Itens `streamer` = locutor ao vivo; `playlist` = AutoDJ.
+- **Now playing:** `NowPlayingService` calls `GET {AZURACAST_URL}/api/nowplaying/{station}` →
+  normalizes to `NowPlaying` (shared schema) → keeps it in memory → notifies subscribers. The site
+  opens `EventSource(/now-playing/stream)`; if that fails it polls `/now-playing` every 15 s.
+- **Letter:** form → `POST /letters` → Zod validation (shared) → anti-abuse rules
+  (`LettersService`) → SQLite → `DiscordNotifier` queue (if `DISCORD_WEBHOOK_URL` is set). A
+  Discord failure never affects the sender. "Ajudantes" ranking = letters per nick in the last 30
+  days, excluding rejected ones. Moderation via `/admin/letters` (token, from the terminal).
+- **Schedule:** `ScheduleService` reads `GET {AZURACAST_URL}/api/station/{station}/schedule`,
+  caches it for 5 min and returns today's items in `America/Sao_Paulo`. The item on air names the
+  show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ.
 
-## Comandos
+## Commands
 
 ```bash
-bun install                 # na raiz (workspaces)
-bun run dev                 # api (:3000) + web (:5173) juntos
-bun run dev:api | dev:web   # separado
-bun --cwd apps/api run seed # preenche a equipe inicial (só se vazia)
-bun run check               # lint + typecheck + testes + build (rode antes de todo commit)
-bun run format              # Biome formata e organiza imports
+bun install                 # at the root (workspaces)
+bun run dev                 # API (:3000) + web (:5173)
+bun run dev:api | dev:web   # separately
+bun --cwd apps/api run seed # initial team (only if empty)
+bun run check               # lint + typecheck + tests + build (run before every commit)
+bun run format              # Biome format + organize imports
 ```
 
-Em dev, copie `apps/api/.env.example` → `apps/api/.env` e `apps/web/.env.example` → `apps/web/.env`.
-Sem `AZURACAST_URL`, a API roda normalmente: rádio "fora do ar" e programação vazia.
-Sem `DISCORD_WEBHOOK_URL`, as cartinhas ficam só no banco.
+Local setup details: [docs/local-development.md](docs/local-development.md). Without
+`AZURACAST_URL` the API runs normally (radio off-air, empty schedule). Without
+`DISCORD_WEBHOOK_URL` letters stay in the database only.
 
-## Convenções
+## Deploying
 
-- **Registry**: o projeto sempre instala do npm público (`bunfig.toml` e `.npmrc` na raiz), mesmo
-  em máquinas com registry corporativo. O `bun.lock` não pode conter URLs de registries privados.
-  Nunca coloque tokens nesses arquivos.
-- **TypeScript estrito** em tudo. Sem `any` (Biome bloqueia).
-- **Contrato primeiro**: novo campo/rota → schema em `packages/shared` → back → front.
-- **Back em camadas**: `routes` só traduz HTTP; regra de negócio no `service`; SQL só no
-  `repository`. Rotas recebem dependências por parâmetro (nada de import global de estado).
-- **SQL sempre com parâmetros** (`$nome`). Nunca concatenar texto do usuário em SQL.
-- **Migrações**: só acrescentar no fim de `db/migrations.ts`. Nunca editar uma já aplicada.
-- **Erros**: lance `HttpError(status, mensagem em português amigável)`. O handler global nunca
-  devolve stack trace.
-- **Front**: dados do servidor só via hooks em `api/hooks.ts`. Toda resposta é validada com Zod.
-  Nada de `dangerouslySetInnerHTML`. Estilos em `styles/theme.css`, reaproveitando os tokens.
-- **Textos da interface** em português do Brasil, no tom da rádio (leve, "lenhador").
-- **Testes**: toda regra de segurança/abuso tem teste em `apps/api/tests`.
+Everything is automatic from `main`: website → Vercel; API + Caddy + compose config → CI job
+`deploy` (SSH with a key restricted to `infra/scripts/deploy.sh`), only after lint, typecheck,
+tests and builds pass. Non-secret config lives in `infra/docker-compose.yml` (git); only secrets
+live on the server (`infra/.env.api`, `infra/.env.caddy`). See
+[docs/deployment.md](docs/deployment.md) and [docs/operations.md](docs/operations.md).
 
-## Segurança (regras que não se quebram)
+## Conventions
 
-Detalhes e justificativas em `docs/seguranca.md`. Resumo:
+- **Language:** documentation, comments, scripts, commit messages and test names in **English**.
+  Website text and API error messages in **Brazilian Portuguese**, in the radio's light tone
+  ("lenhador").
+- **Registry:** always install from the public npm registry (`bunfig.toml` and `.npmrc`), even
+  on machines with a corporate registry. `bun.lock` must not contain private registry URLs. Never
+  put tokens in those files.
+- **Strict TypeScript** everywhere. No `any` (Biome blocks it).
+- **Contract first:** new field/route → schema in `packages/shared` → API → web.
+- **Layered API:** `routes` only translate HTTP; business rules in `service`; SQL only in
+  `repository`. Routes receive dependencies as parameters (no global state imports).
+- **SQL always parameterized** (`$name`). Never concatenate user input into SQL.
+- **Migrations:** only append to `db/migrations.ts`. Never edit one that was applied.
+- **Errors:** throw `HttpError(status, friendly Portuguese message)`. The global handler never
+  returns stack traces.
+- **Web:** server data only through hooks in `api/hooks.ts`; every response validated with Zod;
+  no `dangerouslySetInnerHTML`; styles in `styles/theme.css`, reusing the tokens.
+- **Tests:** every security/anti-abuse rule has a test in `apps/api/tests`.
+- **Docs:** when you change infrastructure, settings or procedures, update
+  `docs/inventory.md`, `docs/deployment.md` / `docs/operations.md`, and add an entry to
+  `docs/decisions.md` if a decision changed.
 
-1. **Segredos** só em `.env` (fora do git). A API recusa subir com segredo fraco ou de exemplo.
-2. **Nada sensível no front**: a URL interna do AzuraCast, o `ADMIN_TOKEN` e o
-   `DISCORD_WEBHOOK_URL` nunca vão para `VITE_*` (tudo que é `VITE_*` fica público no navegador).
-3. **Validação dupla**: front valida para ajudar o usuário; back valida porque o front não é
-   confiável. Limites de tamanho em todo campo; corpo máximo de 4 KB nas cartinhas.
-4. **Anti-abuso**: limite por IP (global, cartinhas, admin), por nick, bloqueio de duplicata,
-   honeypot, links proibidos no recado. Limites folgados por causa do CGNAT (muitas casas no
-   Brasil dividem o mesmo IP).
-5. **LGPD**: não guardamos IP, só um HMAC dele (`IP_HASH_SECRET`). Cartinhas são apagadas após
-   `LETTER_RETENTION_DAYS`. Logs não têm IP nem conteúdo das cartinhas.
-6. **Cabeçalhos**: CSP restrita no site (`vercel.json`) e na API (`default-src 'none'`), HSTS,
-   nosniff, sem iframe. CORS só para domínios listados em `CORS_ORIGINS` (nunca `*`).
-7. **Infra**: a API não publica porta (só o Caddy fala com ela); container sem root, somente
-   leitura, sem capabilities. Portas internas do AzuraCast bloqueadas para fora
-   (`DOCKER-USER`). SSH só com chave, fail2ban, atualizações automáticas.
-8. **Admin**: token Bearer comparado em tempo constante, com rate limit e log de falhas.
-   Pode ser restrito por IP no `Caddyfile`. Não existe tela de admin no site.
-9. **Discord**: só a API chama o webhook; `allowed_mentions` vazio e markdown/menções escapados
-   (ninguém consegue `@everyone` por cartinha); fila com tempo limite; links proibidos em
-   música e recado.
+## Security (non-negotiable)
 
-Ao mexer em qualquer coisa acima, atualize `docs/seguranca.md` e os testes.
+Details and rationale: [docs/security.md](docs/security.md). Summary:
 
-## Estado atual e próximos passos
+1. **Secrets** only in `.env` files (git-ignored). The API refuses weak or example secrets.
+2. **Nothing sensitive in the browser:** the internal AzuraCast URL, `ADMIN_TOKEN` and
+   `DISCORD_WEBHOOK_URL` never go into `VITE_*` (all `VITE_*` values are public).
+3. **Validate twice:** the web validates to help users; the API validates because the web is
+   not trusted. Size limits on every field; 4 KB max body for letters.
+4. **Anti-abuse:** per-IP limits (global, letters, admin), per-nick limit, duplicate block,
+   honeypot, no links in song/message. Limits are generous because of Brazilian CGNAT.
+5. **LGPD:** never store IPs, only an HMAC (`IP_HASH_SECRET`). Letters deleted after
+   `LETTER_RETENTION_DAYS`. Logs contain no IPs and no letter content.
+6. **Headers:** strict CSP on the site (`vercel.json`) and the API (`default-src 'none'`), HSTS,
+   nosniff, no framing. CORS only for `CORS_ORIGINS` (never `*`).
+7. **Infra:** the API publishes no port (only Caddy reaches it); container non-root, read-only,
+   no capabilities. AzuraCast internal ports blocked from outside (`DOCKER-USER`). SSH key-only,
+   fail2ban, unattended upgrades.
+8. **Admin:** bearer token compared in constant time, rate-limited, failures logged; optionally
+   restricted by IP in the `Caddyfile`. No admin UI on the website.
+9. **Discord:** only the API calls the webhook; `allowed_mentions` empty and markdown/mentions
+   escaped (no `@everyone` through letters); queued sends with timeouts.
+10. **Deploys:** the CI key can only run `deploy.sh`; the VPS identity is pinned; deploys only
+    from `main` after CI passes.
 
-**Deploy**: tudo é automático a partir da `main`. Site → Vercel. API + Caddy → job `deploy`
-do CI (SSH com chave restrita a `infra/scripts/deploy.sh`), só depois de lint/tipos/testes/build
-passarem. Configuração que não é segredo fica em `infra/docker-compose.yml` (no git); na VPS
-ficam só os segredos (`infra/.env.api`, `infra/.env.caddy`).
+If you touch any of the above, update `docs/security.md` and the tests.
 
-**Pronto**: site A4, player ao vivo + pop-up, cartinhas (banco + Discord), ranking, programação
-lida do AzuraCast, equipe, infra e documentação.
+## Status
 
-**Decidido por enquanto**: sem login no site, sem presente diário. Próximas ideias em
-`docs/roadmap.md` (versão "pós-Natal" do tema, histórico de músicas, monitoramento).
+**Done:** A4 website, live player + pop-up, letters (database + Discord), ranking, schedule from
+AzuraCast, team, infrastructure, automatic deploys, documentation.
+
+**Decided for now:** no login on the website, no daily gift. Next ideas in
+[docs/roadmap.md](docs/roadmap.md).

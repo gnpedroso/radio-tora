@@ -11,8 +11,8 @@ export class ApiError extends Error {
 }
 
 /**
- * Chamada à API com tempo limite e validação da resposta.
- * Se a API devolver algo fora do contrato, tratamos como erro (nunca confiamos às cegas).
+ * API call with a timeout and response validation.
+ * Anything outside the contract is treated as an error (never trusted blindly).
  */
 export async function api<S extends z.ZodType>(
   path: string,

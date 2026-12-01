@@ -1,9 +1,9 @@
 # ------------------------------------------------------------------
-# Rádio Tora — API + Caddy na VPS.
-# O AzuraCast roda separado (instalador oficial). Caddy e API falam com ele
-# pela rede Docker do próprio AzuraCast (container "azuracast"), sem dar a
-# volta pelas portas do servidor.
-# Uso (dentro de infra/):  docker compose up -d --build
+# Rádio Tora — API + Caddy on the VPS.
+# AzuraCast runs separately (official installer, /var/azuracast). Caddy and
+# the API reach it through AzuraCast's own Docker network (container
+# "azuracast"), never through the server's ports.
+# Usage (inside infra/): infra/scripts/deploy.sh  (or: docker compose up -d --build)
 # ------------------------------------------------------------------
 name: radio-tora
 
@@ -12,10 +12,10 @@ services:
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
-    # Segredos (ADMIN_TOKEN, IP_HASH_SECRET, DISCORD_WEBHOOK_URL) ficam só na VPS, em .env.api.
+    # Secrets (ADMIN_TOKEN, IP_HASH_SECRET, DISCORD_WEBHOOK_URL) live only on the VPS, in .env.api.
     env_file: .env.api
-    # Configuração que NÃO é segredo fica aqui, no git: muda com um commit e o
-    # deploy automático aplica. Estes valores têm prioridade sobre o .env.api.
+    # Non-secret configuration lives here, in git: change it with a commit and
+    # the automatic deploy applies it. These values override .env.api.
     environment:
       NODE_ENV: production
       TRUST_PROXY: "true"
@@ -30,8 +30,8 @@ services:
       LETTER_RETENTION_DAYS: "90"
     volumes:
       - api-data:/data
-    networks: [interna, azuracast]
-    # A API NÃO publica porta: só o Caddy fala com ela.
+    networks: [internal, azuracast]
+    # The API publishes NO port: only Caddy talks to it.
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
@@ -45,7 +45,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
-    env_file: .env.caddy # só o ACME_EMAIL
+    env_file: .env.caddy # only ACME_EMAIL
     environment:
       DOMAIN: radiotora.com.br
     ports:
@@ -56,7 +56,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks: [interna, azuracast]
+    networks: [internal, azuracast]
     depends_on: [api]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -68,8 +68,8 @@ services:
       options: { max-size: "10m", max-file: "3" }
 
 networks:
-  interna: {}
-  # Rede criada pelo instalador do AzuraCast. Confira o nome com: docker network ls
+  internal: {}
+  # Network created by the AzuraCast installer. Check its name with: docker network ls
   azuracast:
     external: true
     name: ${AZURACAST_NETWORK:-azuracast_default}

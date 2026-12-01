@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { fetchAzuraJson } from '../../lib/azuracast';
 
 /**
- * Agenda pública do AzuraCast: GET /api/station/{estação}/schedule.
- * Cada item é uma playlist agendada (AutoDJ) ou um horário de locutor (streamer).
+ * AzuraCast's public schedule: GET /api/station/{station}/schedule.
+ * Each item is a scheduled playlist (AutoDJ) or a DJ slot (streamer).
  */
 export const azuraScheduleItemSchema = z.object({
   id: z.union([z.number(), z.string()]),

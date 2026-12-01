@@ -3,7 +3,7 @@ import { safeHttpUrl } from '../../lib/azuracast';
 import { logger } from '../../lib/logger';
 import { type AzuraNowPlaying, fetchAzuraNowPlaying, splitSongText } from './azuracast';
 
-/** O que o "tocando agora" precisa saber da programação. */
+/** What now-playing needs to know about the schedule. */
 export type CurrentShowSource = {
   current(): ScheduleSlot | null;
   refresh?(): Promise<void>;
@@ -21,9 +21,9 @@ export type NowPlayingConfig = {
 };
 
 /**
- * Busca o "tocando agora" no AzuraCast num intervalo fixo e guarda em memória.
- * Todos os visitantes leem deste cache: o AzuraCast recebe 1 requisição a cada
- * poucos segundos, não importa quantos ouvintes existam.
+ * Fetches AzuraCast's now-playing on a fixed interval and keeps it in memory.
+ * Every visitor reads from this cache: AzuraCast gets one request every few
+ * seconds, no matter how many listeners there are.
  */
 export class NowPlayingService {
   private snapshot: NowPlaying;
@@ -66,7 +66,7 @@ export class NowPlayingService {
   }
 
   async refresh(): Promise<void> {
-    await this.schedule.refresh?.(); // nunca lança; usa cache de 5 min
+    await this.schedule.refresh?.(); // never throws; uses a 5-min cache
     let data: AzuraNowPlaying | null = null;
     if (this.cfg.azuracastUrl) {
       try {
@@ -77,7 +77,7 @@ export class NowPlayingService {
         if (this.failures === 1 || this.failures % 30 === 0) {
           logger.warn('azuracast_unreachable', { failures: this.failures, error: String(err) });
         }
-        // Mantém a última música por algumas falhas antes de mostrar offline.
+        // Keep the last song for a few failures before showing off-air.
         if (this.failures < 3) return;
       }
     }

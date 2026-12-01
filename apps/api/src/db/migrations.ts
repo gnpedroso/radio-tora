@@ -1,6 +1,6 @@
 /**
- * Migrações do banco, em ordem. Nunca edite uma migração já aplicada em produção:
- * crie uma nova no fim da lista.
+ * Database migrations, in order. Never edit a migration already applied in
+ * production: append a new one at the end.
  */
 export const migrations: { id: number; name: string; sql: string }[] = [
   {
@@ -42,7 +42,7 @@ export const migrations: { id: number; name: string; sql: string }[] = [
   {
     id: 2,
     name: 'schedule_from_azuracast',
-    // A programação agora vem do AzuraCast; a tabela local deixa de existir.
+    // The schedule now comes from AzuraCast; the local table is dropped.
     sql: 'DROP TABLE IF EXISTS schedule_slots;',
   },
 ];

@@ -3,7 +3,7 @@ import { logger } from '../../lib/logger';
 
 export type LetterNotifier = { letterCreated(letter: Letter): void };
 
-/** Neutraliza markdown e menções: ninguém consegue dar @everyone ou formatar a mensagem. */
+/** Neutralizes markdown and mentions: nobody can @everyone or format the message. */
 export function escapeDiscord(text: string): string {
   return text
     .replace(/([\\*_`~|>#[\]()-])/g, '\\$1')
@@ -20,7 +20,7 @@ export function letterPayload(letter: Letter) {
     fields.push({ name: 'Recado', value: escapeDiscord(letter.message), inline: false });
   return {
     username: 'Rádio Tora',
-    // Nunca deixar o conteúdo marcar alguém, mesmo se o escape falhar.
+    // Never let the content ping anyone, even if escaping fails.
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {
@@ -35,10 +35,10 @@ export function letterPayload(letter: Letter) {
 }
 
 /**
- * Manda cada cartinha para um canal do Discord via webhook.
- * Roda só no servidor: a URL do webhook é um segredo e nunca vai para o site.
- * Envio em fila (um por vez), com tempo limite e uma nova tentativa em caso de 429.
- * Falhas não afetam quem mandou a cartinha: ela já está salva no banco.
+ * Posts each letter to a Discord channel through a webhook.
+ * Server-side only: the webhook URL is a secret and never reaches the website.
+ * Sends are queued (one at a time), with a timeout and one retry on 429.
+ * Failures never affect the sender: the letter is already saved in the database.
  */
 export class DiscordNotifier implements LetterNotifier {
   private queue: Promise<void> = Promise.resolve();
@@ -52,7 +52,7 @@ export class DiscordNotifier implements LetterNotifier {
     this.queue = this.queue.then(() => this.send(letterPayload(letter), letter.id)).catch(() => {});
   }
 
-  /** Espera os envios pendentes (útil em testes e no desligamento). */
+  /** Waits for pending sends (useful in tests and on shutdown). */
   flush(): Promise<void> {
     return this.queue;
   }

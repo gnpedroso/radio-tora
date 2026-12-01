@@ -1,0 +1,200 @@
+# Operations runbook
+
+Day-to-day tasks and troubleshooting for the production environment. Values are in
+[inventory.md](inventory.md); first-time setup is in [deployment.md](deployment.md).
+
+All server commands run as `tora` (`ssh radio-tora`). Compose commands run from
+`~/radio-tora/infra`.
+
+## Quick reference
+
+| Task                             | Command / place                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| Connect to the server            | `ssh radio-tora` (Mac)                                                                       |
+| Open the AzuraCast panel         | `https://radio.radiotora.com.br` (or `http://localhost:8080` while `ssh radio-tora` is open) |
+| Deploy the latest `main` by hand | `~/radio-tora/infra/scripts/deploy.sh`                                                       |
+| Container status                 | `docker compose ps`                                                                          |
+| API logs                         | `docker compose logs -f --tail 100 api`                                                      |
+| Caddy logs                       | `docker compose logs -f --tail 100 caddy`                                                    |
+| AzuraCast logs                   | `cd /var/azuracast && sudo docker compose logs -f --tail 100`                                |
+| Health                           | `curl -s https://api.radiotora.com.br/health`                                                |
+| Update AzuraCast                 | `cd /var/azuracast && sudo ./docker.sh update`                                               |
+| Backup the database now          | `~/radio-tora/infra/scripts/backup.sh`                                                       |
+
+## What happens on a change
+
+| You change                                                        | What happens                                                | Your action                                                    |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
+| Website (`apps/web`)                                              | Vercel builds and publishes on push to `main`               | none                                                           |
+| API, shared code, `infra/*` (compose, Caddyfile, scripts)         | CI runs; if green, job `deploy` runs `deploy.sh` on the VPS | none                                                           |
+| Non-secret config (domain, CORS, station, intervals, AutoDJ name) | Edit `infra/docker-compose.yml`, commit → auto-deploy       | none                                                           |
+| Secrets (`infra/.env.api`, `infra/.env.caddy`)                    | Not in git                                                  | Edit on the VPS, then `docker compose up -d`                   |
+| Schedule, playlists, DJs                                          | Live in AzuraCast                                           | Edit in the AzuraCast panel; the site picks it up within 5 min |
+| Team list on the site                                             | Stored in the API database                                  | `PUT /admin/team` (see [api.md](api.md))                       |
+| Christmas theme                                                   | Vercel env var `VITE_CHRISTMAS`                             | Change in Vercel → redeploy                                    |
+
+`docker compose up -d` only recreates containers whose configuration changed. A server reboot
+needs nothing: every container uses `restart: unless-stopped`.
+
+## Deploys
+
+- Automatic: push to `main` → Actions → **CI** → `check` → `docker-api` → `deploy`.
+- Manual (same thing): `~/radio-tora/infra/scripts/deploy.sh`.
+- `deploy.sh` holds a lock (`/tmp/radio-tora-deploy.lock`), so two deploys never overlap.
+- It fails (non-zero exit, logs printed) if the API is not healthy within ~90 s. The previous
+  container is already replaced at that point: fix forward (revert the commit and push) or check
+  logs.
+- Roll back: `git revert <commit>` and push. Avoid editing files on the server: `deploy.sh` uses
+  `git merge --ff-only` and stops if the working tree diverged.
+- Disable automatic deploys: delete the line ending in `github-actions-deploy` from
+  `~/.ssh/authorized_keys` on the VPS (the job will then fail at SSH; manual deploys keep working).
+
+## AzuraCast
+
+### Update
+
+```bash
+cd /var/azuracast && sudo ./docker.sh update
+```
+
+Do it outside live shows. Updates are manual on purpose (web-based updates are disabled).
+
+### Add a DJ (locutor)
+
+1. Station → **Streamers/DJs** → enable (port **8005**) → **Add Streamer**.
+2. **Username = the DJ's Habbo nick** (exact spelling): the site shows it as presenter and loads
+   the Habbo avatar. Password: generate one and send it privately.
+3. Optional: schedule the DJ's slots in the streamer's **Schedule** tab; they appear in the site's
+   "Programação de hoje".
+4. DJ software (BUTT/Mixxx): server `radio.radiotora.com.br`, port `8005`, type Icecast,
+   mount `/`, the streamer's username and password.
+
+Remove access: disable or delete the streamer.
+
+### Panel accounts for helpers
+
+Only for people who manage media/playlists/schedule: **Administration → Users** with a role that
+has station-level permissions only. Never share the admin account.
+
+### Playlists and schedule
+
+The website's schedule comes from **AzuraCast only** (`/api/station/radio_tora/schedule`):
+
+- AutoDJ blocks: Playlists → edit → **Schedule** tab.
+- Live shows: Streamers/DJs → streamer → **Schedule** tab. Give it a show title (e.g.
+  "Serra Natalina"); it becomes the "Programa" on the site while that slot is live.
+
+### Media metadata
+
+The site shows the song's **title** and **artist** tags. Fix them in Media → Music Files → Edit.
+Files missing from every playlist are never played.
+
+### Public pages
+
+On for now. To keep only the Rádio Tora website public: turn off the station's public pages,
+then confirm `curl https://api.radiotora.com.br/now-playing` and `/schedule/today` still return
+data. If they stop working, turn public pages back on.
+
+## Secrets
+
+### Rotate `ADMIN_TOKEN` or `IP_HASH_SECRET`
+
+```bash
+cd ~/radio-tora/infra
+sed -i "s/^ADMIN_TOKEN=.*/ADMIN_TOKEN=$(openssl rand -hex 32)/" .env.api
+docker compose up -d
+```
+
+Read the current token when you need it: `grep ^ADMIN_TOKEN .env.api` (do not paste it anywhere
+public). Rotating `IP_HASH_SECRET` only resets the anti-abuse history.
+
+### Enable Discord notifications for letters
+
+1. Create a **private** channel (e.g. `#cartinhas`) visible only to the team.
+2. Channel settings → Integrations → Webhooks → New webhook → Copy URL.
+3. Put it in `DISCORD_WEBHOOK_URL=` in `infra/.env.api`, then `docker compose up -d`.
+4. Logs show `discord_enabled` on start. If the URL leaks, delete the webhook in Discord and
+   create a new one.
+
+### If a secret leaks
+
+| Leaked                                  | Do                                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`                           | Rotate (above); review `/admin/letters` and the team list                                                               |
+| Discord webhook                         | Delete it in Discord, create a new one, update `.env.api`                                                               |
+| CI deploy key (`VPS_SSH_KEY`)           | Remove its line from `~/.ssh/authorized_keys`, redo [deployment §10](deployment.md#10-automatic-deploys-github-actions) |
+| VPS deploy key (`~/.ssh/github_deploy`) | Delete it in GitHub → Deploy keys, create a new one                                                                     |
+| Operator key `~/.ssh/radio_tora`        | Log in from the Hostinger console, replace the key in `/home/tora/.ssh/authorized_keys`                                 |
+
+## Moderation
+
+```bash
+TOKEN=$(grep ^ADMIN_TOKEN ~/radio-tora/infra/.env.api | cut -d= -f2)
+curl -s -H "Authorization: Bearer $TOKEN" "https://api.radiotora.com.br/admin/letters?status=new"
+curl -s -X PATCH -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"status":"rejected"}' https://api.radiotora.com.br/admin/letters/123
+```
+
+Rejected letters drop out of the "Ajudantes" ranking. Letters older than
+`LETTER_RETENTION_DAYS` (90) are deleted automatically.
+
+## Backups
+
+### Install the daily backup (once)
+
+`crontab -e` as `tora`:
+
+```
+15 4 * * * /home/tora/radio-tora/infra/scripts/backup.sh >> /home/tora/backup.log 2>&1
+```
+
+It writes `~/backups/radio-tora/radio-tora_<date>.sqlite.gz` and keeps 14 days. Copy the folder
+off the server from time to time (Mac): `scp -r radio-tora:backups/radio-tora ~/radio-tora-backups`.
+
+AzuraCast has its own backups: **Administration → Backups** (schedule them; exclude media to save
+disk, the music files are kept elsewhere).
+
+### Restore the API database
+
+```bash
+cd ~/radio-tora/infra
+gunzip -k ~/backups/radio-tora/radio-tora_YYYY-MM-DD_HHMM.sqlite.gz
+docker compose stop api
+docker compose cp ~/backups/radio-tora/radio-tora_YYYY-MM-DD_HHMM.sqlite api:/data/radio-tora.sqlite
+docker compose start api
+curl -s https://api.radiotora.com.br/health
+```
+
+Stopping the API closes SQLite cleanly, so there are no leftover `-wal`/`-shm` files to worry
+about. Test a restore at least once after setting up backups.
+
+## Server maintenance
+
+- Security updates are installed automatically (`unattended-upgrades`). Reboot when
+  `/var/run/reboot-required` exists: `sudo reboot` (everything comes back on its own).
+- Disk: `df -h /` and `docker system df`. Music is the main consumer (~5–10 MB per song).
+- Banned IPs (fail2ban): `sudo fail2ban-client status sshd`.
+- Firewall: `sudo ufw status` and `sudo iptables -L RADIO_TORA -n`.
+- Scale up: Hostinger panel → upgrade KVM 1 → KVM 2 (no reinstall).
+
+## Local development
+
+See [local-development.md](local-development.md).
+
+## Troubleshooting
+
+| Symptom                                                            | Likely cause                                                    | Fix                                                                                                                                       |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `/listen/radio_tora/radio.mp3` → AzuraCast "Not found" page        | Station short name differs (e.g. `rádio_tora`) or web proxy off | Check `curl -s http://127.0.0.1:8080/api/stations` (shortcode/listen_url); set URL stub to `radio_tora`; enable "Use Web Proxy for Radio" |
+| Same, and Icecast `curl -sI http://127.0.0.1:8000/radio.mp3` fails | Station stopped or AutoDJ has nothing to play                   | Start the station; add media to an active playlist                                                                                        |
+| `/api/nowplaying` returns `[]`                                     | Station not started yet / first sync not done                   | Start it, wait ~1 min                                                                                                                     |
+| API container restarts, logs say `Invalid configuration`           | Bad or example value in `.env.api`                              | Fix the listed variables; secrets must be 32+ chars and not the `change-me...` example                                                    |
+| Site shows "fora do ar"                                            | API cannot reach AzuraCast                                      | `docker compose logs api                                                                                                                  | grep azuracast`; check `docker network ls`has`azuracast_default` and the AzuraCast container is up |
+| Site loads but no song / CORS error in browser console             | Site domain not in `CORS_ORIGINS`, or wrong `VITE_API_URL`      | Fix `infra/docker-compose.yml` or the Vercel env var                                                                                      |
+| Caddy: no certificate                                              | DNS not pointing to the VPS yet, or port 80/443 blocked         | `dig +short api.radiotora.com.br`; wait for DNS; `docker compose restart caddy`                                                           |
+| Vercel: "Invalid Configuration"                                    | DNS records missing or not published yet                        | Compare the zone with Vercel → Domains; check `dig +short @a.auto.dns.br radiotora.com.br`                                                |
+| `ssh radio-tora`: "Could not resolve hostname"                     | Alias missing in `~/.ssh/config`                                | Add the `Host radio-tora` block (deployment §2)                                                                                           |
+| `ssh`: "bind: Address already in use"                              | Another tunnel already uses local port 8080                     | Close the other session; the SSH login itself still works                                                                                 |
+| `bun install` hits the corporate registry                          | `~/.npmrc` overrides                                            | The repo's `bunfig.toml`/`.npmrc` force the public registry; run commands from the repo root                                              |
+| `deploy` job "skipped"/notice                                      | Secrets not configured                                          | deployment §10                                                                                                                            |
+| `deploy` job: "Host key verification failed"                       | Server host key changed (reinstall) or wrong `VPS_KNOWN_HOSTS`  | Re-run the `ssh-keyscan` step and verify the fingerprint                                                                                  |

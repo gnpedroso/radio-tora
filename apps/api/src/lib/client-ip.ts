@@ -2,11 +2,10 @@ import type { Context } from 'hono';
 import { getConnInfo } from 'hono/bun';
 
 /**
- * IP de quem fez a requisição.
- * Só confiamos em X-Forwarded-For quando TRUST_PROXY=true, ou seja, quando a API
- * está atrás do Caddy e a porta dela NÃO está exposta na internet. O Caddy
- * sobrescreve esse cabeçalho para clientes não confiáveis, então o primeiro
- * valor é o IP real.
+ * IP of the client that made the request.
+ * X-Forwarded-For is trusted only when TRUST_PROXY=true, i.e. when the API sits
+ * behind Caddy and its port is NOT exposed to the internet. Caddy overwrites that
+ * header for untrusted clients, so the first value is the real IP.
  */
 export function getClientIp(c: Context, trustProxy: boolean): string {
   if (trustProxy) {

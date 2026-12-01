@@ -15,5 +15,5 @@ backups/
 coverage/
 .vercel/
 
-# Arquivos temporários de cópia (pode apagar a pasta)
+# Temporary sync packages (the folder can be deleted)
 _to_delete/

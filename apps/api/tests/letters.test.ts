@@ -7,45 +7,45 @@ afterEach(() => ctx?.shutdown());
 const valid = { nick: 'Lenhador-01', song: 'Jingle Bell Rock', message: 'Feliz Natal!' };
 
 describe('POST /letters', () => {
-  test('aceita uma cartinha válida', async () => {
+  test('accepts a valid letter', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, valid);
     expect(res.status).toBe(201);
     expect(ctx.letters.list({ limit: 10 })).toHaveLength(1);
   });
 
-  test('rejeita nick com caracteres proibidos', async () => {
+  test('rejects nicks with forbidden characters', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, { ...valid, nick: '<script>' });
     expect(res.status).toBe(400);
   });
 
-  test('rejeita links no recado', async () => {
+  test('rejects links in the message', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, { ...valid, message: 'entra em www.golpe.com' });
     expect(res.status).toBe(400);
   });
 
-  test('limpa caracteres de controle e espaços extras', async () => {
+  test('strips control characters and extra spaces', async () => {
     ctx = setup();
     await postLetter(ctx.app, { ...valid, song: '  Jingle\u0000   Bell ‮ Rock ' });
     expect(ctx.letters.list({ limit: 1 })[0]?.song).toBe('Jingle Bell Rock');
   });
 
-  test('honeypot preenchido finge sucesso e não salva', async () => {
+  test('filled honeypot pretends success and stores nothing', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, { ...valid, website: 'http://spam' });
     expect(res.status).toBe(201);
     expect(ctx.letters.list({ limit: 10 })).toHaveLength(0);
   });
 
-  test('bloqueia pedido duplicado', async () => {
+  test('blocks duplicate requests', async () => {
     ctx = setup();
     expect((await postLetter(ctx.app, valid)).status).toBe(201);
     expect((await postLetter(ctx.app, valid)).status).toBe(409);
   });
 
-  test('limita 3 cartinhas por IP a cada 10 minutos', async () => {
+  test('limits 3 letters per IP every 10 minutes', async () => {
     ctx = setup();
     const ip = freshIp();
     for (let i = 0; i < 3; i++) {
@@ -61,13 +61,13 @@ describe('POST /letters', () => {
     expect(blocked.headers.get('retry-after')).toBeTruthy();
   });
 
-  test('recusa corpo grande demais', async () => {
+  test('rejects oversized bodies', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, { ...valid, message: 'x'.repeat(10_000) });
     expect(res.status).toBe(413);
   });
 
-  test('recusa corpo que não é JSON', async () => {
+  test('rejects non-JSON bodies', async () => {
     ctx = setup();
     const res = await ctx.app.request('/letters', {
       method: 'POST',
@@ -77,7 +77,7 @@ describe('POST /letters', () => {
     expect(res.status).toBe(400);
   });
 
-  test('erros nunca vazam stack trace', async () => {
+  test('errors never leak stack traces', async () => {
     ctx = setup();
     const res = await postLetter(ctx.app, { nick: 123 });
     const body = (await res.json()) as Record<string, unknown>;
@@ -86,7 +86,7 @@ describe('POST /letters', () => {
 });
 
 describe('ranking', () => {
-  test('conta cartinhas por nick e ignora rejeitadas', async () => {
+  test('counts letters per nick and ignores rejected ones', async () => {
     ctx = setup();
     await postLetter(ctx.app, { nick: 'Ana', song: 'Música A' });
     await postLetter(ctx.app, { nick: 'ana', song: 'Música B' });
@@ -101,7 +101,7 @@ describe('ranking', () => {
 });
 
 describe('/admin', () => {
-  test('exige token', async () => {
+  test('requires the token', async () => {
     ctx = setup();
     expect((await ctx.app.request('/admin/letters')).status).toBe(401);
     const wrong = await ctx.app.request('/admin/letters', {
@@ -110,7 +110,7 @@ describe('/admin', () => {
     expect(wrong.status).toBe(401);
   });
 
-  test('lista e modera cartinhas com o token certo', async () => {
+  test('lists and moderates letters with the right token', async () => {
     ctx = setup();
     await postLetter(ctx.app, valid);
     const auth = { authorization: `Bearer ${ADMIN}`, 'content-type': 'application/json' };
@@ -128,7 +128,7 @@ describe('/admin', () => {
     expect(ctx.letters.list({ limit: 1 })[0]?.status).toBe('played');
   });
 
-  test('substitui a equipe com validação', async () => {
+  test('replaces the team with validation', async () => {
     ctx = setup();
     const auth = { authorization: `Bearer ${ADMIN}`, 'content-type': 'application/json' };
     const bad = await ctx.app.request('/admin/team', {
@@ -145,7 +145,7 @@ describe('/admin', () => {
     expect(ok.status).toBe(200);
   });
 
-  test('a rota antiga de programação não existe mais', async () => {
+  test('the old schedule route no longer exists', async () => {
     ctx = setup();
     const res = await ctx.app.request('/admin/schedule', {
       method: 'PUT',

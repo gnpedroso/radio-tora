@@ -87,7 +87,7 @@ export class LettersRepository {
       .all({ since: isoAgo(sinceMs), limit });
   }
 
-  /** Apaga cartinhas antigas (retenção mínima de dados). */
+  /** Deletes old letters (data minimization). */
   purgeOlderThan(ms: number): number {
     return this.db
       .query('DELETE FROM letters WHERE created_at < $before')

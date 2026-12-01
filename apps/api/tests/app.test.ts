@@ -6,8 +6,8 @@ import { setup } from './helpers';
 let ctx: ReturnType<typeof setup>;
 afterEach(() => ctx?.shutdown());
 
-describe('segurança HTTP', () => {
-  test('envia cabeçalhos de segurança', async () => {
+describe('HTTP security', () => {
+  test('sends security headers', async () => {
     ctx = setup();
     const res = await ctx.app.request('/health');
     expect(res.status).toBe(200);
@@ -16,7 +16,7 @@ describe('segurança HTTP', () => {
     expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
   });
 
-  test('CORS só libera origens da lista', async () => {
+  test('CORS only allows listed origins', async () => {
     ctx = setup();
     const ok = await ctx.app.request('/team', { headers: { origin: 'https://radiotora.com.br' } });
     expect(ok.headers.get('access-control-allow-origin')).toBe('https://radiotora.com.br');
@@ -24,22 +24,23 @@ describe('segurança HTTP', () => {
     expect(bad.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  test('rota desconhecida devolve 404 em JSON', async () => {
+  test('unknown route returns a JSON 404', async () => {
     ctx = setup();
     const res = await ctx.app.request('/../../etc/passwd');
     expect(res.status).toBe(404);
   });
 });
 
-describe('configuração', () => {
+describe('configuration', () => {
   const base = { ADMIN_TOKEN: 'a'.repeat(64), IP_HASH_SECRET: 'b'.repeat(64) };
 
-  test('recusa segredos fracos ou de exemplo', () => {
+  test('rejects weak or example secrets', () => {
     expect(() => loadEnv({ ...base, ADMIN_TOKEN: 'curto' })).toThrow();
+    expect(() => loadEnv({ ...base, ADMIN_TOKEN: `change-me-${'x'.repeat(40)}` })).toThrow();
     expect(() => loadEnv({ ...base, ADMIN_TOKEN: `troque-por-${'x'.repeat(40)}` })).toThrow();
   });
 
-  test('em produção exige https e CORS sem curinga', () => {
+  test('production requires https and no CORS wildcard', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production', CORS_ORIGINS: '*' })).toThrow();
     expect(() =>
       loadEnv({
@@ -53,7 +54,7 @@ describe('configuração', () => {
       loadEnv({ ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://radiotora.com.br' })
         .NODE_ENV,
     ).toBe('production');
-    // chamada interna ao container do AzuraCast pode ser http; endereço externo não
+    // internal call to the AzuraCast container may use http; external hosts may not
     const prod = { ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://radiotora.com.br' };
     expect(loadEnv({ ...prod, AZURACAST_URL: 'http://azuracast' }).AZURACAST_URL).toBe(
       'http://azuracast',
@@ -71,7 +72,7 @@ describe('now playing', () => {
     autoDjShow: 'Tora Non-Stop',
   };
 
-  test('mapeia a resposta do AzuraCast (ao vivo)', async () => {
+  test('maps the AzuraCast response (live)', async () => {
     const schedule = { current: () => null };
     const svc = new NowPlayingService(cfg, schedule, async () => ({
       is_online: true,
@@ -87,7 +88,7 @@ describe('now playing', () => {
     expect(svc.current.listeners).toBe(12);
   });
 
-  test('ignora URLs perigosas vindas da API', async () => {
+  test('ignores dangerous URLs coming from the API', async () => {
     const schedule = { current: () => null };
     const svc = new NowPlayingService(cfg, schedule, async () => ({
       station: { listen_url: 'javascript:alert(1)' },
@@ -98,7 +99,7 @@ describe('now playing', () => {
     expect(svc.current.song.art).toBeNull();
   });
 
-  test('mostra offline após falhas seguidas e avisa os inscritos', async () => {
+  test('shows off-air after repeated failures and notifies subscribers', async () => {
     const schedule = { current: () => null };
     let fail = false;
     const svc = new NowPlayingService(cfg, schedule, async () => {
@@ -112,7 +113,7 @@ describe('now playing', () => {
     fail = true;
     await svc.refresh();
     await svc.refresh();
-    expect(svc.current.online).toBe(true); // tolera falhas passageiras
+    expect(svc.current.online).toBe(true); // tolerates transient failures
     await svc.refresh();
     expect(svc.current.online).toBe(false);
     expect(seen).toContain(false);

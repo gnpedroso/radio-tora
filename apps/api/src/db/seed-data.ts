@@ -1,7 +1,7 @@
 /**
- * Equipe inicial. Rode `bun run seed` na API: só preenche se a tabela estiver vazia.
- * Depois, altere pela rota PUT /admin/team (veja docs/api.md).
- * A programação NÃO fica aqui: ela é montada no AzuraCast.
+ * Initial team. Run `bun run seed` in the API: it only fills an empty table.
+ * Afterwards, change it through PUT /admin/team (see docs/api.md).
+ * The schedule is NOT here: it is built in AzuraCast.
  */
 export const seedTeam = [
   { nick: '[nick]', role: 'Locutor' },

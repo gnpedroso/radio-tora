@@ -1,6 +1,6 @@
 type Level = 'debug' | 'info' | 'warn' | 'error';
 
-/** Logger JSON simples (uma linha por evento), fácil de ler com `docker logs`. */
+/** Simple JSON logger (one line per event), easy to read with `docker logs`. */
 function log(level: Level, msg: string, data?: Record<string, unknown>) {
   if (process.env.NODE_ENV === 'test' && level !== 'error') return;
   const line = JSON.stringify({ t: new Date().toISOString(), level, msg, ...data });

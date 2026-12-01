@@ -4,8 +4,8 @@ import { HttpError } from './errors';
 import { logger } from './logger';
 
 /**
- * Proteção das rotas /admin com token Bearer (fase 1).
- * Na fase 2 isso vira login de locutor com sessão.
+ * Protects /admin routes with a bearer token (used from the terminal).
+ * A session-based team login could replace it later (see docs/roadmap.md).
  */
 export function requireAdmin(adminToken: string, getIp: (c: Context) => string): MiddlewareHandler {
   return async (c, next) => {

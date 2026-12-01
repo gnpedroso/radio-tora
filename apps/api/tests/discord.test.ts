@@ -14,7 +14,7 @@ const letter: Letter = {
 };
 
 describe('Discord', () => {
-  test('nunca marca ninguém e neutraliza markdown', () => {
+  test('never pings anyone and neutralizes markdown', () => {
     const payload = letterPayload(letter);
     expect(payload.allowed_mentions).toEqual({ parse: [] });
     const text = JSON.stringify(payload.embeds);
@@ -23,7 +23,7 @@ describe('Discord', () => {
     expect(escapeDiscord('*negrito*')).toBe('\\*negrito\\*');
   });
 
-  test('envia a cartinha criada para o webhook', async () => {
+  test('posts the created letter to the webhook', async () => {
     const sent: unknown[] = [];
     const fakeFetch = (async (_url: string, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
@@ -38,7 +38,7 @@ describe('Discord', () => {
     ctx.shutdown();
   });
 
-  test('cartinha de bot (honeypot) não vai para o Discord', async () => {
+  test('bot letters (honeypot) are not sent to Discord', async () => {
     let calls = 0;
     const notifier = { letterCreated: () => void calls++ };
     const ctx = setup({}, { notifier });
@@ -47,7 +47,7 @@ describe('Discord', () => {
     ctx.shutdown();
   });
 
-  test('falha no Discord não derruba o envio da cartinha', async () => {
+  test('a Discord failure does not break letter submission', async () => {
     const failing = (async () => {
       throw new Error('discord fora');
     }) as unknown as typeof fetch;
@@ -59,7 +59,7 @@ describe('Discord', () => {
     ctx.shutdown();
   });
 
-  test('só aceita URL de webhook do Discord', () => {
+  test('only accepts Discord webhook URLs', () => {
     const base = { ADMIN_TOKEN: 'a'.repeat(64), IP_HASH_SECRET: 'b'.repeat(64) };
     expect(() =>
       loadEnv({ ...base, DISCORD_WEBHOOK_URL: 'https://malicioso.com/api/webhooks/1/a' }),

@@ -10,7 +10,7 @@ const { app, nowPlaying, letters, discord, shutdown } = createApp({ env, db });
 
 nowPlaying.start();
 
-// Limpeza diária das cartinhas antigas.
+// Daily purge of old letters.
 const DAY = 24 * 60 * 60 * 1000;
 const purge = () => {
   const removed = letters.purgeOlderThan(env.LETTER_RETENTION_DAYS * DAY);
@@ -23,7 +23,7 @@ const server = Bun.serve({
   hostname: env.HOST,
   port: env.PORT,
   fetch: app.fetch,
-  // SSE fica aberto; o heartbeat (25s) mantém a conexão viva.
+  // SSE stays open; the heartbeat (25 s) keeps the connection alive.
   idleTimeout: 60,
   maxRequestBodySize: 64 * 1024,
 });
@@ -37,7 +37,7 @@ const stop = async (signal: string) => {
   clearInterval(purgeTimer);
   shutdown();
   server.stop();
-  // Dá até 3s para as cartinhas pendentes chegarem no Discord.
+  // Give pending letters up to 3 s to reach Discord.
   if (discord instanceof DiscordNotifier) {
     await Promise.race([discord.flush(), new Promise((r) => setTimeout(r, 3000))]);
   }

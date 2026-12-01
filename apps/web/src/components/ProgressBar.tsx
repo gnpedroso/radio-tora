@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Barra segmentada (inspirada na barra de vida das árvores do quarto).
- * Com duração conhecida mostra o progresso da música; sem ela, anima
- * enquanto toca.
+ * Segmented bar (inspired by the trees' health bar in the room).
+ * With a known duration it shows the song's progress; without one it
+ * animates while playing.
  */
 export function ProgressBar({
   elapsed,
@@ -18,7 +18,7 @@ export function ProgressBar({
 }) {
   const [tick, setTick] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: zera o contador quando chega um novo "elapsed"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the counter when a new "elapsed" arrives
   useEffect(() => {
     setTick(0);
   }, [elapsed]);
@@ -34,7 +34,7 @@ export function ProgressBar({
   const chase = !known && playing ? tick % segments : -1;
 
   const cells = Array.from({ length: segments }, (_, i) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: segmentos fixos
+    // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
     <i key={i} className={i < filled || (chase >= 0 && Math.abs(i - chase) <= 2) ? 'on' : ''} />
   ));
 

@@ -1,9 +1,9 @@
 import type { z } from 'zod';
 
 /**
- * GET em uma rota PÚBLICA do AzuraCast. A URL base vem só da configuração
- * (nunca de input do usuário): sem SSRF. Sem redirecionamentos, com tempo
- * limite e tamanho máximo de resposta; o JSON é validado pelo schema.
+ * GET on a PUBLIC AzuraCast route. The base URL comes only from configuration
+ * (never from user input): no SSRF. No redirects, with a timeout and a maximum
+ * response size; the JSON is validated against the schema.
  */
 export async function fetchAzuraJson<S extends z.ZodType>(
   baseUrl: string,
@@ -22,7 +22,7 @@ export async function fetchAzuraJson<S extends z.ZodType>(
   return schema.parse(JSON.parse(text));
 }
 
-/** Aceita só URLs http(s). Qualquer outra coisa (javascript:, data:...) vira null. */
+/** Accepts only http(s) URLs. Anything else (javascript:, data:...) becomes null. */
 export function safeHttpUrl(value: string | undefined): string | null {
   if (!value) return null;
   try {

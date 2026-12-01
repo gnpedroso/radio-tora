@@ -33,7 +33,7 @@ export type AppDeps = {
   notifier?: LetterNotifier;
 };
 
-/** Monta a aplicação. Separado do servidor para facilitar os testes. */
+/** Builds the application. Kept apart from the server so tests can use it. */
 export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, notifier }: AppDeps) {
   const schedule =
     scheduleOverride ??
@@ -67,7 +67,7 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
   const ipHashOf = (c: Context) => hashIp(ipOf(c), env.IP_HASH_SECRET);
 
   const limiters = {
-    global: new RateLimiter(MINUTE, 600), // folgado por causa do CGNAT
+    global: new RateLimiter(MINUTE, 600), // generous because of CGNAT
     letters: new RateLimiter(10 * MINUTE, 3),
     lettersDaily: new RateLimiter(24 * 60 * MINUTE, 20),
     admin: new RateLimiter(MINUTE, 30),
@@ -78,7 +78,7 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
   app.onError(onError);
   app.notFound((c) => c.json({ error: 'Não encontrado' }, 404));
 
-  // Log enxuto: sem IP em texto puro, sem corpo da requisição.
+  // Lean log: no plain-text IP, no request body.
   app.use(async (c, next) => {
     const started = performance.now();
     await next();

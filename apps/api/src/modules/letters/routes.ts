@@ -20,7 +20,7 @@ export function lettersRoutes(deps: { service: LettersService; ipHashOf: (c: Con
         throw new HttpError(400, 'JSON inválido');
       });
       const letter = deps.service.create(body, deps.ipHashOf(c));
-      // Resposta mínima: não devolvemos dados internos.
+      // Minimal response: no internal data is returned.
       return c.json({ ok: true, id: letter.id }, 201);
     },
   );

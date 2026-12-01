@@ -23,8 +23,8 @@ const teamBody = z.object({
 });
 
 /**
- * Rotas administrativas, protegidas por ADMIN_TOKEN (uso pelo terminal).
- * A programação NÃO fica aqui: ela é montada no AzuraCast.
+ * Admin routes, protected by ADMIN_TOKEN (used from the terminal).
+ * The schedule is NOT here: it is built in AzuraCast.
  */
 export function adminRoutes(deps: { letters: LettersRepository; team: TeamRepository }) {
   return new Hono()

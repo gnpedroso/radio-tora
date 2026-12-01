@@ -2,17 +2,17 @@ import { z } from 'zod';
 import { HABBO_NICK_REGEX } from './habbo';
 
 /* ------------------------------------------------------------------ *
- * Contratos da API. Front e back importam daqui: uma única fonte da
- * verdade para formatos e limites.
+ * API contracts. Website and API both import from here: a single source
+ * of truth for shapes and limits.
  * ------------------------------------------------------------------ */
 
-/** Remove caracteres de controle e espaços repetidos. */
+/** Strips control characters and repeated spaces. */
 const cleanText = (max: number) =>
   z
     .string()
     .transform((s) =>
       s
-        // biome-ignore lint/suspicious/noControlCharactersInRegex: remoção intencional
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional removal
         .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim(),
@@ -38,7 +38,7 @@ export const letterInputSchema = z.object({
     .optional()
     .default('')
     .refine((s) => !URL_LIKE.test(s), 'Links não são permitidos no recado'),
-  /** Honeypot: campo invisível para humanos. Bots costumam preencher. */
+  /** Honeypot: invisible to humans. Bots tend to fill it. */
   website: z.string().max(200).optional().default(''),
 });
 export type LetterInput = z.input<typeof letterInputSchema>;
@@ -74,7 +74,7 @@ export const nowPlayingSchema = z.object({
 });
 export type NowPlaying = z.infer<typeof nowPlayingSchema>;
 
-/** Item da agenda, vindo do AzuraCast (playlists do AutoDJ e locutores ao vivo). */
+/** Schedule item from AzuraCast (AutoDJ playlists and live DJs). */
 export const scheduleSlotSchema = z.object({
   id: z.string(),
   start: z.string().regex(/^\d{2}:\d{2}$/),

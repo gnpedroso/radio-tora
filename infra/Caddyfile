@@ -1,14 +1,14 @@
-# Caddy: HTTPS automático (Let's Encrypt) e porta de entrada única da VPS.
-# DOMAIN vem do docker-compose.yml; ACME_EMAIL vem de infra/.env.caddy.
+# Caddy: automatic HTTPS (Let's Encrypt) and the VPS's single public entry point.
+# DOMAIN comes from docker-compose.yml; ACME_EMAIL comes from infra/.env.caddy.
 {
 	email {$ACME_EMAIL}
-	# Ninguém na frente do Caddy: ele sobrescreve X-Forwarded-For com o IP real.
+	# Nothing sits in front of Caddy: it overwrites X-Forwarded-For with the real client IP.
 	servers {
 		trusted_proxies static 127.0.0.1/32
 	}
 }
 
-(seguranca) {
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
@@ -19,26 +19,26 @@
 }
 
 api.{$DOMAIN} {
-	import seguranca
+	import security_headers
 	encode zstd gzip
 	request_body {
 		max_size 64KB
 	}
-	# /admin só a partir dos IPs da equipe (opcional). Descomente e ajuste:
-	# @admin_bloqueado {
+	# Optional: allow /admin only from the team's IPs. Uncomment and adjust:
+	# @admin_blocked {
 	# 	path /admin/*
 	# 	not remote_ip 200.200.200.200/32
 	# }
-	# respond @admin_bloqueado 404
+	# respond @admin_blocked 404
 	reverse_proxy api:3000 {
-		# SSE precisa de flush imediato
+		# SSE needs immediate flushing
 		flush_interval -1
 	}
 }
 
 radio.{$DOMAIN} {
-	import seguranca
-	# Container do AzuraCast, pela rede Docker dele (porta 80 interna)
+	import security_headers
+	# AzuraCast container, through its own Docker network (internal port 80)
 	reverse_proxy azuracast:80 {
 		flush_interval -1
 		header_up X-Forwarded-Proto {scheme}

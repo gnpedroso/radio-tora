@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Build a partir da RAIZ do monorepo:  docker build -f apps/api/Dockerfile .
+# Build from the monorepo ROOT:  docker build -f apps/api/Dockerfile .
 FROM oven/bun:1-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock ./

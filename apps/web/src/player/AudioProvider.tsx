@@ -15,7 +15,7 @@ type Status = 'stopped' | 'loading' | 'playing' | 'error';
 
 type AudioState = {
   status: Status;
-  volume: number; // 0–5 (barrinhas)
+  volume: number; // 0–5 (bars)
   error: string | null;
   toggle: () => void;
   setVolume: (v: number) => void;
@@ -26,9 +26,9 @@ const VOLUME_KEY = 'radiotora:volume';
 const isSafeStream = (url: string | null): url is string => !!url && /^https?:\/\//i.test(url);
 
 /**
- * Um único <audio> para o site inteiro. Ao pausar, desligamos o stream
- * (removendo o src) para não ficar baixando áudio à toa; ao dar play de novo,
- * reconecta no ao vivo.
+ * A single <audio> for the whole site. On pause the stream is disconnected
+ * (src removed) so no audio keeps downloading; play reconnects to the live
+ * stream.
  */
 export function AudioProvider({
   nowPlaying,
@@ -115,7 +115,7 @@ export function AudioProvider({
     storage.set(VOLUME_KEY, String(clamped));
   }, []);
 
-  // Controles na tela de bloqueio / teclas de mídia.
+  // Lock-screen controls / media keys.
   useEffect(() => {
     if (!('mediaSession' in navigator) || !nowPlaying) return;
     navigator.mediaSession.metadata = new MediaMetadata({
