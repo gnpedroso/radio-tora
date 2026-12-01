@@ -1,7 +1,7 @@
 # Decision log
 
-Why things are the way they are. Each entry: the decision, the alternatives we considered and
-the reason. Add new entries at the end; do not rewrite old ones (mark them superseded instead).
+Why things are the way they are. Each entry: the decision, the alternatives considered and the
+reason. Add new entries at the end; when a decision changes, add a new entry that replaces it.
 
 ## 2026-12-01: initial build
 
@@ -89,9 +89,8 @@ the reason. Add new entries at the end; do not rewrite old ones (mark them super
 ### D13. Caddy and API join AzuraCast's Docker network
 
 - **Decision:** connect to `azuracast_default` and call `azuracast:80`.
-- **Superseded:** reaching AzuraCast via `host.docker.internal:8080` (host-gateway).
-- **Why:** Docker's inter-network isolation and our `DOCKER-USER` firewall can block the host
-  round trip; the shared network is direct and reliable.
+- **Why:** direct and reliable; going through host ports would depend on Docker's
+  inter-network rules and the `DOCKER-USER` firewall.
 
 ### D14. AzuraCast installer choices
 
@@ -102,9 +101,8 @@ the reason. Add new entries at the end; do not rewrite old ones (mark them super
 ### D15. Domain: `radiotora.com.br` at Registro.br
 
 - **Considered:** `radio-tora.com.br` (hyphens are hard to say on air), registering through
-  Hostinger (cheaper first year, but billed in EUR and the CPF was locked to GoDaddy as service
-  provider).
-- **Why:** paid in BRL, stable renewal price, official registry. Provider set to **NENHUM**.
+  Hostinger (cheaper first year, billed in EUR).
+- **Why:** paid in BRL, stable renewal price, official registry. Service provider: **NENHUM**.
 
 ### D16. `www` is canonical
 

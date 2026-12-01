@@ -111,7 +111,7 @@ docker compose logs -f                # first start takes a few minutes
 ```
 
 Open http://localhost:8080 and configure it like production (see
-[deployment.md §4](deployment.md#4-install-azuracast-vps)): admin account, base URL
+[deployment.md §4](deployment.md#4-azuracast)): admin account, base URL
 `http://localhost:8080`, **Use Web Proxy for Radio** on, station short name **`radio_tora`**,
 media in an active playlist, start the station. Then use the same `apps/api/.env` as Option A.
 (Do not run Option A and B at the same time: both use local port 8080.)

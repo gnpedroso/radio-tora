@@ -1,56 +1,55 @@
-# Deployment runbook (from zero to on air)
+# Deployment runbook
 
-This is the complete, ordered procedure to build Rádio Tora's production environment from
-nothing. It is written so that someone who has never seen the project can follow it, and it
-records every answer, setting and pitfall we hit the first time.
+Step-by-step procedure to build Rádio Tora's production environment from scratch. Follow the
+sections in order.
 
 Real values (IP, domain, names) are in [inventory.md](inventory.md). Day-to-day tasks are in
-[operations.md](operations.md). Why things are the way they are: [decisions.md](decisions.md).
-
-**Order:** 1. operator SSH key → 2. VPS → 3. server hardening → 4. AzuraCast → 5. domain + DNS →
-6. GitHub repository → 7. API + Caddy → 8. post-deploy AzuraCast settings → 9. Vercel →
-10. automatic deploys → 11. final checklist.
+[operations.md](operations.md).
 
 Commands marked **(Mac)** run on the operator's computer; **(VPS)** run on the server as `tora`
 unless stated otherwise.
 
+1. [Operator SSH key](#1-operator-ssh-key)
+2. [VPS](#2-vps)
+3. [Server hardening](#3-server-hardening)
+4. [AzuraCast](#4-azuracast)
+5. [Domain and DNS](#5-domain-and-dns)
+6. [GitHub repository and deploy key](#6-github-repository-and-deploy-key)
+7. [API + Caddy](#7-api--caddy)
+8. [AzuraCast production settings](#8-azuracast-production-settings)
+9. [Website on Vercel](#9-website-on-vercel)
+10. [Automatic deploys](#10-automatic-deploys)
+11. [Final checklist](#11-final-checklist)
+
 ---
 
-## 1. Operator SSH key (Mac)
+## 1. Operator SSH key
 
-Use a key dedicated to this project, separate from any work keys.
+**(Mac)** Create a key dedicated to this project:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/radio_tora -C "radio-tora"
 ```
 
-- Set a **passphrase** when asked and store it in your password manager.
-- Back up the **private** key (`~/.ssh/radio_tora`) in your password manager too:
-  `pbcopy < ~/.ssh/radio_tora`, paste into a secure note. Never share it, never paste it in chats.
-- The **public** key (`~/.ssh/radio_tora.pub`) is the only part that goes to servers.
+- Set a passphrase and store it in your password manager.
+- Store a copy of the private key in your password manager:
+  `pbcopy < ~/.ssh/radio_tora`, paste it into a secure note.
+- Only the public key (`~/.ssh/radio_tora.pub`) is ever copied to servers.
 
-## 2. Create the VPS
+## 2. VPS
 
-Requirements: **Ubuntu 24.04 LTS, ≥ 4 GB RAM, ≥ 40 GB disk, datacenter in São Paulo**
-(AzuraCast needs at least 2 GB and recommends 4 GB; the API and Caddy share the machine).
+Requirements: **Ubuntu 24.04 LTS, 4 GB RAM or more, 40 GB disk or more, datacenter in São Paulo.**
+Plan in use: Hostinger KVM 1 (see inventory). Upgrade to KVM 2 from the panel if needed.
 
-What we chose: Hostinger **KVM 1** (1 vCPU, 4 GB, 50 GB NVMe, 4 TB traffic). It can be
-upgraded to KVM 2 from the panel without reinstalling.
+When creating the VPS:
 
-At creation:
-
-1. OS: **plain Ubuntu 24.04** (no control-panel template). We stayed on 24.04 because it is the
-   release AzuraCast's own marketplace images target; 26.04 works for Docker but was not
-   confirmed by AzuraCast at the time.
+1. OS: plain **Ubuntu 24.04** (no control-panel template).
 2. Region: **São Paulo**.
-3. Set a **strong root password** and store it in the password manager. After hardening it is
-   only used in the provider's browser console (emergency access).
-4. SSH key: paste `~/.ssh/radio_tora.pub` if the form offers it. If you skipped it, add it in the
-   panel later or with `ssh-copy-id` (below).
+3. Root password: strong, stored in the password manager (used only in the provider's browser
+   console from now on).
+4. SSH key: paste `~/.ssh/radio_tora.pub`.
 
-### First connection (Mac)
-
-Create the SSH alias (put the real IP):
+**(Mac)** Add the SSH alias (replace the IP):
 
 ```bash
 cat >> ~/.ssh/config <<'CFG'
@@ -67,45 +66,36 @@ CFG
 chmod 600 ~/.ssh/config
 ```
 
-If the key was not added at creation time:
+If the key was not added at creation: `ssh-copy-id -i ~/.ssh/radio_tora.pub radio-tora`.
+
+**Verify the server's identity** before answering `yes` on the first connection. In the
+provider's browser console (root), run:
 
 ```bash
-ssh-copy-id -i ~/.ssh/radio_tora.pub radio-tora      # asks for the root password once
-```
-
-**Verify the server's identity before typing `yes`.** On the first connection SSH shows the
-server's host key fingerprint. Compare it with the one the server reports from the provider's
-browser console:
-
-```bash
-# in the browser console (root):
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Only answer `yes` if both `SHA256:...` values match (ours: see inventory).
+Answer `yes` only if the `SHA256:...` shown by SSH on your Mac is the same.
 
-Make sure the key works **without** passwords, before hardening disables them:
+**(Mac)** Confirm key-only access works:
 
 ```bash
 ssh -i ~/.ssh/radio_tora -o IdentitiesOnly=yes -o PasswordAuthentication=no root@189.24.38.176 "echo key ok"
 ```
 
-## 3. Harden the server (`setup-server.sh`)
+## 3. Server hardening
 
-The script lives in this repo at `infra/scripts/setup-server.sh`. It:
+`infra/scripts/setup-server.sh` configures:
 
-- upgrades packages and enables unattended security upgrades; sets timezone `America/Sao_Paulo`;
-- creates the admin user (`tora`), adds it to `sudo` and `docker`, **asks for its sudo password**,
-  and installs your public key for it;
-- hardens SSH (`/etc/ssh/sshd_config.d/10-radio-tora.conf`): no root login, no passwords,
-  `AllowUsers tora`, `MaxAuthTries 3`;
-- enables ufw (22, 80, 443/tcp+udp, 8005) and fail2ban for SSH;
-- installs Docker (official convenience script);
-- installs `radio-tora-firewall.service`, which hooks a `RADIO_TORA` chain into `DOCKER-USER`
-  and drops external traffic to 8080, 8443, 2022 and 8000–8499 (except 8005). This is needed
-  because **Docker-published ports bypass ufw**.
+- package upgrades + unattended security upgrades; timezone `America/Sao_Paulo`;
+- admin user `tora` (sudo + docker groups, sudo password, your public key);
+- SSH: no root login, no passwords, `AllowUsers tora`, `MaxAuthTries 3`;
+- ufw: 22, 80, 443/tcp+udp, 8005; fail2ban for SSH;
+- Docker;
+- `radio-tora-firewall.service`: blocks external access to 8080, 8443, 2022 and 8000–8499
+  (except 8005) through the `DOCKER-USER` chain, since Docker-published ports bypass ufw.
 
-Copy and run it (repo not on the server yet):
+Run it:
 
 ```bash
 # (Mac) from the project folder
@@ -113,34 +103,36 @@ scp infra/scripts/setup-server.sh radio-tora:/root/
 
 # (VPS, as root)
 ssh radio-tora
-lsb_release -ds                               # expect: Ubuntu 24.04.x LTS
+lsb_release -ds                               # Ubuntu 24.04.x LTS
 bash /root/setup-server.sh tora "$(grep radio-tora /root/.ssh/authorized_keys)"
 ```
 
-Ignore the `do-release-upgrade` notice about 26.04. Do **not** close the root session yet.
+It asks for the `tora` password (store it in the password manager). Keep the root session open.
 
-### Verify (VPS, still as root)
+**(VPS, as root)** Verify:
 
 ```bash
 systemctl is-active radio-tora-firewall fail2ban docker        # active x3
 ufw status                                                     # 22, 80, 443, 443/udp, 8005
-iptables -L RADIO_TORA -n                                      # RETURN 8005, DROP 8080/8443/2022/8000:8499
+iptables -L RADIO_TORA -n                                      # RETURN 8005; DROP 8080, 8443, 2022, 8000:8499
 sshd -T | grep -E "^(permitrootlogin|passwordauthentication|allowusers)"
-# expect: permitrootlogin no / passwordauthentication no / allowusers tora
+# permitrootlogin no / passwordauthentication no / allowusers tora
 ```
 
-### Switch to the `tora` user (Mac, in a NEW terminal)
+**(Mac, new terminal)** Switch the alias to `tora` and test:
 
 ```bash
 sed -i '' '/^Host radio-tora$/,/^Host /s/^  User root$/  User tora/' ~/.ssh/config
 ssh radio-tora
-sudo whoami      # asks for tora's password → root
-docker ps        # empty table, no error
+sudo whoami      # root (after typing tora's password)
+docker ps        # empty table
 ```
 
-Only when all three work, `exit` the root session. From now on root cannot log in over SSH.
+When all three work, close the root session.
 
-## 4. Install AzuraCast (VPS)
+## 4. AzuraCast
+
+**(VPS)** Install with the official installer:
 
 ```bash
 sudo mkdir -p /var/azuracast && cd /var/azuracast
@@ -151,148 +143,113 @@ sudo ./docker.sh install
 
 Installer answers:
 
-| Prompt                             | Answer                                              | Why                                                                                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Docker / Compose already installed | continue                                            | installed by `setup-server.sh`                                                                                                                                                                          |
-| Switch release channel             | until the current channel is **Stable**, then **N** | The prompt flips meaning on each run ("switch to Stable?" / "switch to Rolling?"). When it says the current channel is _Stable_, answer N. If it updates the script, re-run `sudo ./docker.sh install`. |
-| Update the Docker utility script   | **Y**                                               | keeps the script in sync with the channel                                                                                                                                                               |
-| Customize ports                    | **yes**                                             | Caddy needs 80/443                                                                                                                                                                                      |
-| HTTP port                          | **8080**                                            |                                                                                                                                                                                                         |
-| HTTPS port                         | **8443**                                            |                                                                                                                                                                                                         |
-| SFTP port / radio ports            | defaults                                            |                                                                                                                                                                                                         |
-| Web-based Docker image updates     | **no**                                              | the updater container has full Docker (root-equivalent) access                                                                                                                                          |
-| Block common bots and crawlers     | **yes**                                             | the AzuraCast pages do not need search engines                                                                                                                                                          |
-| Let's Encrypt / HTTPS              | **do not enable**                                   | Caddy handles HTTPS                                                                                                                                                                                     |
+| Prompt | Answer |
+|---|---|
+| Release channel | **Stable**. When the prompt says the current channel is Stable, answer **N**. If the script updates itself, run `sudo ./docker.sh install` again. |
+| Update the Docker utility script | **Y** |
+| Customize ports | **Yes** |
+| HTTP port | **8080** |
+| HTTPS port | **8443** |
+| SFTP port, radio ports | defaults |
+| Web-based Docker image updates | **No** |
+| Block common bots and crawlers | **Yes** |
+| Let's Encrypt / HTTPS | **Do not enable** (Caddy handles HTTPS) |
 
-If ports were not asked: edit `/var/azuracast/.env` (`AZURACAST_HTTP_PORT=8080`,
-`AZURACAST_HTTPS_PORT=8443`) and run `sudo docker compose down && sudo docker compose up -d`.
-
-Check:
-
-```bash
-grep -E "AZURACAST_(HTTP|HTTPS)_PORT" /var/azuracast/.env      # 8080 / 8443
-docker ps --format "table {{.Names}}\t{{.Status}}"            # azuracast  Up ...
-docker network ls | grep azuracast                            # azuracast_default
-```
-
-### Initial AzuraCast setup through an SSH tunnel
-
-Port 8080 is closed to the internet. With the `LocalForward` line in the SSH alias, any
-`ssh radio-tora` session exposes the panel at `http://localhost:8080` on the Mac. Without it:
-`ssh -N -L 8080:127.0.0.1:8080 radio-tora` (keep that terminal open).
-
-In the panel:
-
-1. Create the **admin account** (personal e-mail, strong password in the password manager).
-   After login, enable **2FA** in the profile.
-2. **Site Base URL**: `http://localhost:8080` for now. The form rejects some values ("This field
-   must be a valid URL"): always include `http://`. Optional URL fields such as the station
-   website can stay empty.
-3. **Prefer Browser URL**: **on** (while using the tunnel).
-4. **Use Web Proxy for Radio**: **on**. Streams are then served at `/listen/<station>/...` on the
-   same host, which is required because ports 8000–8499 are closed and because an HTTPS site
-   cannot play an HTTP stream on a raw port.
-5. Create the station:
-   - Name: `Rádio Tora`
-   - **Short name / URL stub: `radio_tora`**. AzuraCast auto-generates it from the name and
-     produced `rádio_tora` (with an accent), which broke every URL
-     (`/listen/r%C3%A1dio_tora/...`) and is rejected by the API config. Always check this field.
-   - Frontend Icecast, backend Liquidsoap (defaults)
-   - Number of visible recent songs: `5`
-   - **Enable public pages: yes** (for now; see operations runbook)
-   - **On-demand streaming: no** (would expose the music library)
-6. **Media → Music Files**: upload a few MP3s, select them, **Playlists → add to the default
-   playlist**. Files that are in no playlist are never played (the "Playlists" column must not
-   be empty). Fix missing artist/title tags with **Edit**: they are what the website shows.
-7. Click **"Start Station"** (green box at the top left). In **Overview**, both the broadcasting
-   service (Icecast) and the AutoDJ (Liquidsoap) must show **Running**.
+If the ports prompt did not appear: set `AZURACAST_HTTP_PORT=8080` and
+`AZURACAST_HTTPS_PORT=8443` in `/var/azuracast/.env`, then
+`sudo docker compose down && sudo docker compose up -d`.
 
 Verify:
 
 ```bash
-# (VPS) Icecast serves audio directly
-curl -sI http://127.0.0.1:8000/radio.mp3 | head -1                       # HTTP/1.1 200 OK
-# (VPS) station short name and listen URL as AzuraCast sees them
+grep -E "AZURACAST_(HTTP|HTTPS)_PORT" /var/azuracast/.env      # 8080 / 8443
+docker ps --format "table {{.Names}}\t{{.Status}}"            # azuracast  Up
+docker network ls | grep azuracast                            # azuracast_default
+```
+
+### Initial configuration (through the SSH tunnel)
+
+Port 8080 is closed to the internet. While `ssh radio-tora` is open (the alias has
+`LocalForward 8080 127.0.0.1:8080`), the panel is at **http://localhost:8080** on the Mac.
+
+1. Create the **admin account**; store the password in the password manager; enable **2FA** in
+   the profile.
+2. **Site Base URL:** `http://localhost:8080` (include `http://`).
+3. **Prefer Browser URL:** on.
+4. **Use Web Proxy for Radio:** on.
+5. **Create the station:**
+   - Name: `Rádio Tora`
+   - **Short name (URL stub): `radio_tora`**. Always check this field: it must contain only
+     lowercase letters, digits and `_`, no accents.
+   - Frontend: Icecast. Backend: Liquidsoap.
+   - Number of visible recent songs: `5`
+   - Enable public pages: **yes**
+   - On-demand streaming: **no**
+   - Station website: leave empty for now
+6. **Media → Music Files:** upload MP3s → select them → **Playlists** → add them to an active
+   playlist (the "Playlists" column must show it). Check title and artist tags with **Edit**.
+7. Click **Start Station**. In **Overview**, the broadcasting service (Icecast) and the AutoDJ
+   (Liquidsoap) must be **Running**.
+
+Verify:
+
+```bash
+# (VPS)
+curl -sI http://127.0.0.1:8000/radio.mp3 | head -1                                  # HTTP/1.1 200 OK
 curl -s http://127.0.0.1:8080/api/stations | grep -oE '"(shortcode|listen_url)":"[^"]*"'
+# shortcode "radio_tora", listen_url .../listen/radio_tora/radio.mp3
 ```
 
-```text
-(Mac browser, tunnel open)
-http://localhost:8080/listen/radio_tora/radio.mp3      → plays
-http://localhost:8080/api/nowplaying                   → JSON with the station (not [])
-```
+In the Mac browser (tunnel open), `http://localhost:8080/listen/radio_tora/radio.mp3` plays and
+`http://localhost:8080/api/nowplaying` returns the station.
 
-`/api/nowplaying` returns `[]` until the station is started and the first now-playing sync ran.
+## 5. Domain and DNS
 
-## 5. Domain and DNS (Registro.br)
+### Registro.br account
 
-### Register the domain
+1. Log in at registro.br and enable **2FA**.
+2. **Titularidade** → your CPF → **Provedor de Serviços**: it must be **NENHUM** (Registro.br).
+   If another provider is set, choose **Selecionar outro provedor → NENHUM** and accept the terms.
 
-`.com.br` requires a CPF/CNPJ. Each CPF has a single "titular" record at Registro.br, and that
-record has a **service provider** that is the only one allowed to register `.br` domains for it.
-Ours was linked to GoDaddy from an old purchase, so both Hostinger and Registro.br refused.
+### Register
 
-Fix (Registro.br → log in → **Titularidade** → your CPF → **Provedor de Serviços** →
-**Selecionar outro provedor**):
+1. Search `radiotora.com.br` → register (1 year) → pay (Pix is fastest).
+2. In the order's **DNS (optional)** step, leave all server fields **empty** (uses Registro.br's
+   free DNS).
 
-- **NENHUM** → Registro.br administers it directly; pay in BRL (Pix/card/boleto). **Chosen.**
-- `HSTDOMAINS (127)` → Hostinger becomes the provider (would be paid in the Hostinger account
-  currency).
+### Zone
 
-Any active `.br` domains under the same CPF move with the provider change.
+After payment is confirmed: domain page → **Configurar endereçamento** → **MODO AVANÇADO**.
+Add each record with **NOVA ENTRADA**, then **SALVAR ALTERAÇÕES**:
 
-Then: search `radiotora.com.br` → register (1 year) → pay. In the **DNS (optional)** step of the
-order, leave the three "Servidor" fields **empty** so Registro.br's free DNS is used. Enable
-**2FA** on the Registro.br account (whoever controls it can hijack the domain).
+| Type | Name | Data |
+|---|---|---|
+| A | `api` | VPS IP |
+| A | `radio` | VPS IP |
+| A | *(empty)* | Vercel apex IP (from section 9) |
+| CNAME | `www` | Vercel CNAME target (from section 9) |
 
-### Create the zone
-
-Records can only be edited after payment is confirmed and the "domain in transition" notice is
-gone (a few minutes; the "external DNS in ~2h" notice only matters for third-party DNS).
-
-Domain page → **Configurar endereçamento** → **MODO AVANÇADO** (the basic mode only sets the apex
-and e-mail). Switching to advanced mode locks basic mode for ~2 hours; that is fine.
-
-Add with **NOVA ENTRADA**, then **SALVAR ALTERAÇÕES**:
-
-| Type  | Name      | Data                                      |
-| ----- | --------- | ----------------------------------------- |
-| A     | `api`     | VPS IP                                    |
-| A     | `radio`   | VPS IP                                    |
-| A     | _(empty)_ | Vercel apex IP (from Vercel, step 9)      |
-| CNAME | `www`     | Vercel CNAME target (from Vercel, step 9) |
-
-Pitfalls:
-
-- Type only `api` / `radio` / `www` in **Name**; the panel appends `.radiotora.com.br`.
-- Registro.br rejects `@`: leave the name empty for the apex.
-- An **A record with empty data** (it appeared after enabling advanced mode) makes the whole save
-  fail with "Endereço IP inválido". Delete it with the **×**.
-- If the CNAME target is rejected with the trailing dot, remove the dot.
+- In **Name**, type only the subdomain (`api`, `radio`, `www`); leave it empty for the apex
+  (`@` is not accepted).
+- Every A record must have an IP. Delete any row without data before saving.
+- If the CNAME target is not accepted with a trailing dot, remove the dot.
 
 ### Check propagation (Mac)
 
 ```bash
-dig +short NS radiotora.com.br                          # a.auto.dns.br / b.auto.dns.br → delegated
-dig @a.auto.dns.br radiotora.com.br SOA +short          # zone exists (serial changes on publish)
-dig +short @a.auto.dns.br radio.radiotora.com.br        # record published at the source
-dig +short @1.1.1.1 radio.radiotora.com.br              # public resolvers see it
+dig +short NS radiotora.com.br                        # a.auto.dns.br, b.auto.dns.br
+dig +short @a.auto.dns.br radio.radiotora.com.br      # published at the source
+dig +short @1.1.1.1 radio.radiotora.com.br            # visible to public resolvers
 ```
 
-New domains can take **1–2 hours** for the first zone publication. Resolvers cache the
-"does not exist" answer for the SOA minimum TTL (900 s), so a machine that asked too early (the
-VPS, your Mac) is the last to see the change. On the VPS: `getent hosts radio.radiotora.com.br`.
+Allow up to 1–2 hours after saving. On the VPS: `getent hosts radio.radiotora.com.br api.radiotora.com.br`.
 
-## 6. GitHub repository
+## 6. GitHub repository and deploy key
 
-The code is at `github.com/gnpedroso/radio-tora` (**private**). The VPS reads it with a
-**read-only deploy key**.
+Repository: `github.com/gnpedroso/radio-tora` (**private**). `.gitignore` excludes `.env` files,
+`apps/api/data/`, `dist/`, `node_modules/` and `_to_delete/`, and keeps `*.env.example`.
 
-Before the first push, confirm nothing sensitive is tracked (see `.gitignore`): `.env` files,
-`apps/api/data/`, `dist/`, `node_modules/`, `_to_delete/` must be ignored; `*.env.example` and
-`.env.*.example` must be included.
-
-### Deploy key (VPS)
+**(VPS)** Create a read-only deploy key:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N "" -C "radio-tora-vps"
@@ -300,25 +257,24 @@ cat ~/.ssh/github_deploy.pub
 ```
 
 GitHub → repo → **Settings → Deploy keys → Add deploy key**: title `VPS São Paulo`, paste the
-key, **leave "Allow write access" unchecked**.
+key, **"Allow write access" unchecked**.
 
 ```bash
 printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
 chmod 600 ~/.ssh/config
 ssh -T git@github.com
-# accept only if the fingerprint is GitHub's: SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+# accept only GitHub's fingerprint: SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
 git clone git@github.com:gnpedroso/radio-tora.git ~/radio-tora
 ```
 
-## 7. API + Caddy (VPS)
+## 7. API + Caddy
 
-Caddy terminates HTTPS (automatic Let's Encrypt certificates) for `api.` and `radio.`, and both
-Caddy and the API join AzuraCast's Docker network (`azuracast_default`) to reach the
-`azuracast` container directly (no round trip through host ports, which Docker's inter-network
-isolation and our firewall could block).
+Caddy serves HTTPS (automatic Let's Encrypt) for `api.` and `radio.`. Caddy and the API join
+AzuraCast's Docker network and reach the `azuracast` container directly.
 
-Only **secrets** live on the server. All other settings (domain, CORS, station, intervals,
-AutoDJ name) are in `infra/docker-compose.yml` and change through commits.
+The server holds **only secrets**; all other settings are in `infra/docker-compose.yml`.
+
+**(VPS)** Create the secret files:
 
 ```bash
 cd ~/radio-tora/infra
@@ -327,141 +283,121 @@ cp .env.caddy.example .env.caddy
 chmod 600 .env.api .env.caddy
 sed -i -e "s/^ADMIN_TOKEN=.*/ADMIN_TOKEN=$(openssl rand -hex 32)/" \
        -e "s/^IP_HASH_SECRET=.*/IP_HASH_SECRET=$(openssl rand -hex 32)/" .env.api
-nano .env.caddy     # ACME_EMAIL=<your e-mail> (Let's Encrypt expiry notices)
+nano .env.caddy      # ACME_EMAIL=<your e-mail>
 ```
 
-Optional: `DISCORD_WEBHOOK_URL` in `.env.api` (see operations runbook).
-
-If AzuraCast's network has another name, create `infra/.env` with
+Optional: set `DISCORD_WEBHOOK_URL` in `.env.api` ([operations.md](operations.md#enable-discord-notifications-for-letters)).
+If AzuraCast's network is not `azuracast_default`, create `infra/.env` with
 `AZURACAST_NETWORK=<name>`.
 
-**Wait until DNS resolves** (step 5). Caddy requests certificates on start; without DNS it fails
-and retries with back-off. Then run the first deploy:
+**(VPS)** When `api.` and `radio.` resolve to the VPS (section 5), run the first deploy and seed
+the team:
 
 ```bash
 getent hosts radio.radiotora.com.br api.radiotora.com.br      # both → VPS IP
 ~/radio-tora/infra/scripts/deploy.sh
-docker compose -f ~/radio-tora/infra/docker-compose.yml exec api bun apps/api/src/db/seed.ts   # initial team
+cd ~/radio-tora/infra && docker compose exec api bun apps/api/src/db/seed.ts
 ```
-
-`deploy.sh` pulls `main`, builds the API image, starts/updates the containers, reloads Caddy,
-waits for the API health check and prunes old images. The build is only slow the first time.
 
 Verify:
 
 ```bash
-cd ~/radio-tora/infra
-docker compose ps                                                     # api (healthy), caddy Up
-docker compose logs caddy --tail 50 | grep -iE "certificate obtained|error"
-curl -s https://api.radiotora.com.br/health; echo                     # {"ok":true,"db":true,...}
-curl -s https://api.radiotora.com.br/now-playing; echo                # song + "online":true
+docker compose ps                                                         # api healthy, caddy Up
+docker compose logs caddy --tail 50 | grep -i "certificate obtained"      # api. and radio.
+curl -s https://api.radiotora.com.br/health; echo                         # {"ok":true,"db":true,...}
+curl -s https://api.radiotora.com.br/now-playing; echo                    # "online":true + song
 curl -sI https://radio.radiotora.com.br/listen/radio_tora/radio.mp3 | head -1   # 200
 ```
 
-## 8. AzuraCast settings after HTTPS works
+## 8. AzuraCast production settings
 
-Open `https://radio.radiotora.com.br` (no tunnel needed anymore) and set:
+Open `https://radio.radiotora.com.br` and set:
 
-- **Administration → System Settings → Site Base URL**: `https://radio.radiotora.com.br`
-- **Prefer Browser URL**: **off**. With it on, AzuraCast builds stream/artwork links from the
-  request host; the API calls it internally as `http://azuracast`, so listeners would get
-  unusable links. (The API also pins the public stream URL via `STREAM_URL` in the compose file.)
-- **Use Web Proxy for Radio**: stays **on**.
-- Station → **Edit Station Settings**: station website can be set to `https://www.radiotora.com.br`.
+| Setting | Value |
+|---|---|
+| Administration → System Settings → Site Base URL | `https://radio.radiotora.com.br` |
+| Prefer Browser URL | **off** |
+| Use Web Proxy for Radio | **on** |
+| Station → Edit Station Settings → website | `https://www.radiotora.com.br` |
 
 ## 9. Website on Vercel
 
-1. vercel.com (personal account) → **Add New → Project** → import `gnpedroso/radio-tora`
-   (authorize the Vercel GitHub app for this repository only).
-2. **Root Directory: `apps/web`**. `apps/web/vercel.json` sets the framework, installs with Bun
-   from the monorepo root (`--frozen-lockfile`), builds, rewrites `/player` and sends the security
-   headers (CSP, HSTS, X-Frame-Options...).
+1. vercel.com → **Add New → Project** → import `gnpedroso/radio-tora` (give the Vercel GitHub
+   app access to this repository only).
+2. **Root Directory:** `apps/web`. Install, build, rewrites and security headers come from
+   `apps/web/vercel.json`.
 3. **Environment Variables** (Production):
 
-   | Name               | Value                                   |
-   | ------------------ | --------------------------------------- |
-   | `VITE_API_URL`     | `https://api.radiotora.com.br`          |
-   | `VITE_HABBO_HOTEL` | `com.br`                                |
-   | `VITE_CHRISTMAS`   | `true` (set `false` after the holidays) |
+   | Name | Value |
+   |---|---|
+   | `VITE_API_URL` | `https://api.radiotora.com.br` |
+   | `VITE_HABBO_HOTEL` | `com.br` |
+   | `VITE_CHRISTMAS` | `true` (`false` after the holidays) |
 
-   Everything `VITE_*` is public in the browser: never put secrets there.
-4. **Deploy**. The `*.vercel.app` preview will load but cannot talk to the API (CORS only allows
-   the real domains). That is expected.
-5. **Settings → Domains → Add**: type only `radiotora.com.br`, keep **"Redirect apex domains to
-   www (recommended)"** checked, environment **Production** → **Add Domain**. Do not add the
-   `www` row yourself; the checkbox creates it (adding both triggers "Domain overlaps another
-   row").
-6. Vercel then shows the records to create in Registro.br: **A `@` → apex IP** and
-   **CNAME `www` → `<hash>.vercel-dns-0xx.com.`**. Create them (step 5) and wait for
-   "Valid Configuration" (use the refresh button). Vercel issues the HTTPS certificate itself.
-7. Content Security Policy: `apps/web/vercel.json` allows `connect-src https://api.radiotora.com.br`,
-   `media-src https://radio.radiotora.com.br` and avatar images from `www.habbo.com.br`. If any
-   domain changes, update it there.
+   `VITE_*` values are public: never put secrets there.
+4. **Deploy.**
+5. **Settings → Domains → Add:** enter `radiotora.com.br` only, keep **"Redirect apex domains to
+   www"** checked, environment **Production** → **Add Domain**. Vercel creates both
+   `radiotora.com.br` (308 → www) and `www.radiotora.com.br`.
+6. Copy the records Vercel shows (**A `@`** and **CNAME `www`**) into the Registro.br zone
+   (section 5). Use the refresh button until both domains show **Valid Configuration**.
+7. If any domain changes, update the CSP in `apps/web/vercel.json` (`connect-src` for `api.`,
+   `media-src` and `img-src` for `radio.`).
 
-## 10. Automatic deploys (GitHub Actions)
+## 10. Automatic deploys
 
-After this, every commit on `main` that passes CI is deployed with no manual step:
+Every push to `main` that passes CI is deployed automatically:
 
-- **Website** → Vercel (its own GitHub integration).
-- **API + Caddy + compose config** → job `deploy` in `.github/workflows/ci.yml`, which runs only on
-  pushes to `main` and only after `check` (lint, typecheck, tests, build) and `docker-api`
-  (Docker build) succeed. It SSHes into the VPS as `tora` and runs `infra/scripts/deploy.sh`.
-  Commits that do not touch the API finish in seconds (cached build, nothing restarts).
+- **Website:** Vercel.
+- **API, Caddy and compose config:** CI job `deploy` (after `check` and `docker-api` succeed)
+  connects to the VPS as `tora` and runs `infra/scripts/deploy.sh`. The key it uses is
+  restricted to that script (`restrict,command="..."`).
 
-The key used by CI is **restricted**: `restrict` disables PTY, port/agent/X11 forwarding, and
-`command="..."` forces it to run only the deploy script, whatever the client asks.
+**(VPS)** Create the CI key:
 
-### Setup (once)
+```bash
+ssh-keygen -t ed25519 -f ~/ci_deploy -N "" -C "github-actions-deploy"
+printf 'restrict,command="%s" %s\n' "$HOME/radio-tora/infra/scripts/deploy.sh" "$(cat ~/ci_deploy.pub)" >> ~/.ssh/authorized_keys
+tail -1 ~/.ssh/authorized_keys     # restrict,command="/home/tora/radio-tora/infra/scripts/deploy.sh" ssh-ed25519 ...
+cat ~/ci_deploy                    # copy everything, including the BEGIN/END lines
+```
 
-1. **VPS:**
+**(Mac)** Capture the server's host key and check the fingerprint against the inventory:
 
-   ```bash
-   ssh-keygen -t ed25519 -f ~/ci_deploy -N "" -C "github-actions-deploy"
-   printf 'restrict,command="%s" %s\n' "$HOME/radio-tora/infra/scripts/deploy.sh" "$(cat ~/ci_deploy.pub)" >> ~/.ssh/authorized_keys
-   tail -1 ~/.ssh/authorized_keys     # starts with restrict,command="/home/tora/radio-tora/infra/scripts/deploy.sh" ssh-ed25519
-   cat ~/ci_deploy                    # copy everything, including BEGIN/END lines
-   ```
+```bash
+ssh-keyscan -t ed25519 189.24.38.176 2>/dev/null > /tmp/vps_known_hosts
+ssh-keygen -lf /tmp/vps_known_hosts
+cat /tmp/vps_known_hosts
+```
 
-2. **Mac:** capture and verify the server's host key:
+**GitHub** → repo → **Settings → Environments → Production** (created by the Vercel
+integration). **Required reviewers: off.** Add these **environment secrets**:
 
-   ```bash
-   ssh-keyscan -t ed25519 189.24.38.176 2>/dev/null > /tmp/vps_known_hosts
-   ssh-keygen -lf /tmp/vps_known_hosts      # must equal the fingerprint in inventory.md
-   cat /tmp/vps_known_hosts
-   ```
+| Secret | Value |
+|---|---|
+| `VPS_HOST` | VPS IP |
+| `VPS_SSH_KEY` | content of `~/ci_deploy` |
+| `VPS_KNOWN_HOSTS` | the line from `/tmp/vps_known_hosts` |
 
-3. **GitHub** → repo → **Settings → Environments**. Use the existing **`Production`**
-   environment (Vercel's integration created it, so "New environment → production" fails with
-   "Name has already been taken"). Make sure **Required reviewers is off**. Add three
-   **environment secrets**:
+**(VPS)** Delete the private key from the server:
 
-   | Secret            | Value                                |
-   | ----------------- | ------------------------------------ |
-   | `VPS_HOST`        | VPS IP                               |
-   | `VPS_SSH_KEY`     | content of `~/ci_deploy`             |
-   | `VPS_KNOWN_HOSTS` | the line from `/tmp/vps_known_hosts` |
+```bash
+rm ~/ci_deploy ~/ci_deploy.pub
+```
 
-4. **VPS:** delete the private key; it only needs to exist in GitHub:
-
-   ```bash
-   rm ~/ci_deploy ~/ci_deploy.pub
-   ```
-
-Without these secrets the `deploy` job prints a notice and is skipped (CI stays green).
-
-Test: push any small commit to `main` and watch **Actions** → CI → `deploy`.
+Test: push a commit to `main` and check **Actions → CI → deploy**.
 
 ## 11. Final checklist
 
-- [ ] `https://radiotora.com.br` redirects to `https://www.radiotora.com.br`, plays audio, shows
-      the current song, schedule and team.
+- [ ] `https://radiotora.com.br` → `https://www.radiotora.com.br`; audio plays; current song,
+      schedule and team are shown.
 - [ ] `https://www.radiotora.com.br/player` opens the pop-up player.
-- [ ] A test letter ("cartinha") is accepted, shows up in the ranking and in
-      `GET /admin/letters` (and in Discord, if configured).
-- [ ] `curl -I https://api.radiotora.com.br/health` shows `strict-transport-security`.
-- [ ] From outside the VPS, `http://<IP>:8080` and `http://<IP>:8000/radio.mp3` do **not** answer.
-- [ ] `ssh root@<IP>` is refused; password logins are refused.
-- [ ] A push to `main` deploys automatically (Actions → `deploy` green).
-- [ ] Daily backup cron installed and one restore tested (operations runbook).
-- [ ] AzuraCast admin and Registro.br accounts have 2FA.
-- [ ] Headers checked at https://securityheaders.com for the site and the API.
+- [ ] A test letter is accepted, appears in the ranking, in `GET /admin/letters` and in Discord
+      (if configured).
+- [ ] `curl -I https://api.radiotora.com.br/health` includes `strict-transport-security`.
+- [ ] From outside the VPS, `http://<IP>:8080` and `http://<IP>:8000/radio.mp3` do not answer.
+- [ ] `ssh root@<IP>` is rejected; password logins are rejected.
+- [ ] A push to `main` deploys automatically.
+- [ ] Daily backup cron installed and one restore tested ([operations.md](operations.md#backups)).
+- [ ] 2FA on AzuraCast admin and Registro.br.
+- [ ] Headers checked at https://securityheaders.com for the website and the API.

@@ -56,6 +56,6 @@ docs             documentation
 
 Push to `main`. CI runs lint, typecheck, tests and builds; if everything passes, Vercel publishes
 the website and the `deploy` job updates the API on the VPS. Details:
-[docs/deployment.md §10](docs/deployment.md#10-automatic-deploys-github-actions).
+[docs/deployment.md §10](docs/deployment.md#10-automatic-deploys).
 
 Fan site, not affiliated with Sulake/Habbo.
