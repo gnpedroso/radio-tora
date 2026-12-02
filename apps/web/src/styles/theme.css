@@ -645,6 +645,13 @@ form.cartinha input {
   color: var(--verde-claro);
   font-style: normal;
 }
+.ja-ja {
+  color: var(--ouro);
+}
+/* Someone live outside the schedule: spans the whole row, above today's slots. */
+.slot-extra {
+  grid-column: 1 / -1;
+}
 .avatar-vazio {
   display: block;
 }

@@ -101,7 +101,12 @@ docs/                     # inventory, deployment, operations, local dev, securi
   terminal `/admin/letters` stays for emergencies.
 - **Schedule:** `ScheduleService` reads `GET {AZURACAST_URL}/api/station/{station}/schedule`,
   caches it for 5 min and returns today's items in `America/Sao_Paulo`. The item on air names the
-  show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ.
+  show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ. On the website,
+  "Programação de hoje" follows now-playing in real time (`liveSchedule` in `packages/shared`):
+  the DJ slot turns "no ar" when the DJ goes live, says "começa já já" while they have not,
+  and a DJ live outside the schedule is highlighted as "Ao vivo agora".
+- **One SSE stream per page:** `App` (Shell) calls `useNowPlaying()` once; other components read
+  the shared cache with `useNowPlayingSnapshot()` (no second connection).
 
 ## Commands
 
@@ -184,6 +189,6 @@ If you touch any of the above, update `docs/security.md` and the tests.
 **Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events and team managed in the backoffice, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
-**Next:** "Programação de hoje" following live DJs, then an audit log.
+**Next:** AutoDJ avatar (a Habbo lumberjack), then an audit log.
 **Decided for now:** no daily gift. Next ideas in
 [docs/roadmap.md](docs/roadmap.md).

@@ -1,4 +1,5 @@
-import { useEvents, useScheduleToday, useTeam } from '../api/hooks';
+import { liveSchedule } from '@radio-tora/shared';
+import { useEvents, useNowPlayingSnapshot, useScheduleToday, useTeam } from '../api/hooks';
 import { config } from '../lib/config';
 import { daysUntil, formatEventDate } from '../lib/time';
 import { HabboAvatar } from './HabboAvatar';
@@ -61,22 +62,45 @@ export function UpcomingEvents() {
   );
 }
 
+/**
+ * Today's schedule (AzuraCast) following who is really on air (now-playing, real time):
+ * a DJ going live shows up at once, and a DJ slot without its DJ says "começa já já".
+ */
 export function ScheduleToday() {
   const { data, isLoading, isError } = useScheduleToday();
+  const { data: nowPlaying } = useNowPlayingSnapshot();
+  const { slots, unscheduledLive } = liveSchedule(data?.slots ?? [], nowPlaying);
   return (
     <Window id="programacao" title="PROGRAMAÇÃO DE HOJE" subtitle="Horários de Brasília">
       <div className="grade-prog">
+        {unscheduledLive && (
+          <div className="slot agora slot-extra">
+            <span className="mini">
+              <HabboAvatar nick={unscheduledLive.nick} size="m" />
+            </span>
+            <span>
+              <b>Ao vivo agora</b>
+              <small>
+                {unscheduledLive.nick} · {unscheduledLive.show}
+                <em className="no-ar"> · no ar</em>
+              </small>
+            </span>
+          </div>
+        )}
         {isLoading && <p className="dim">Carregando…</p>}
         {isError && <p className="dim">Não deu pra carregar a programação.</p>}
-        {data?.slots.length === 0 && <p className="dim">Hoje é dia de AutoDJ tocando sem parar!</p>}
-        {data?.slots.map((s) => (
-          <div key={s.id} className={`slot ${s.isNow ? 'agora' : ''}`}>
+        {data?.slots.length === 0 && !unscheduledLive && (
+          <p className="dim">Hoje é dia de AutoDJ tocando sem parar!</p>
+        )}
+        {slots.map((s) => (
+          <div key={s.id} className={`slot ${s.state === 'on-air' ? 'agora' : ''}`}>
             <span className="mini">{s.live && <HabboAvatar nick={s.presenter} size="m" />}</span>
             <span>
               <b>{s.show}</b>
               <small>
                 {s.start}–{s.end} · {s.live ? s.presenter : 'AutoDJ'}
-                {s.isNow && <em className="no-ar"> · no ar</em>}
+                {s.state === 'on-air' && <em className="no-ar"> · no ar</em>}
+                {s.state === 'waiting' && <em className="ja-ja"> · começa já já</em>}
               </small>
             </span>
           </div>

@@ -1,11 +1,12 @@
-import { useNowPlaying } from '../api/hooks';
+import { useNowPlayingSnapshot } from '../api/hooks';
 import { useAudio } from '../player/AudioProvider';
 import { HabboAvatar } from './HabboAvatar';
 import { ProgressBar } from './ProgressBar';
 import { VolumeBars } from './VolumeBars';
 
 export function NowPlayingCard({ compact = false }: { compact?: boolean }) {
-  const { data: np, isError } = useNowPlaying();
+  // The stream is opened once by App (Shell); here we only read the shared cache.
+  const { data: np, isError } = useNowPlayingSnapshot();
   const audio = useAudio();
   const active = audio.status === 'playing' || audio.status === 'loading';
   const label = audio.status === 'loading' ? '… CONECTANDO' : active ? '❚❚ PAUSAR' : '▶ OUVIR';

@@ -187,3 +187,12 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
   The site reads `GET /events` and `GET /team` (cached 60 s).
 - **Why:** with the backoffice in place, a commit per event or a terminal command per team
   change was more work than it is worth. The terminal `PUT /admin/team` stays for emergencies.
+
+### D27. "Programação de hoje" follows who is really live
+
+- **Decision:** the website combines AzuraCast's schedule (times) with now-playing (real time,
+  SSE). A DJ slot is "no ar" only when the DJ is actually live; before that it says "começa já
+  já"; someone live outside the schedule is shown on top as "Ao vivo agora". The rule is a pure
+  function (`liveSchedule`, `packages/shared`) with tests.
+- **Why:** the schedule alone said "no ar" at the slot's time even if the DJ had not started,
+  and showed nothing for unscheduled lives. Reusing the existing SSE adds no server load.

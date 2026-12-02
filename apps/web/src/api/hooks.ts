@@ -51,6 +51,17 @@ export function useNowPlaying() {
   });
 }
 
+/**
+ * Current now-playing for components other than the one that opened the SSE stream
+ * (App's Shell calls useNowPlaying once). Reads the shared cache: no second connection.
+ */
+export const useNowPlayingSnapshot = () =>
+  useQuery<NowPlaying>({
+    queryKey: keys.nowPlaying,
+    queryFn: () => api('/now-playing', nowPlayingSchema),
+    enabled: false,
+  });
+
 export const useScheduleToday = () =>
   useQuery({
     queryKey: keys.scheduleToday,
