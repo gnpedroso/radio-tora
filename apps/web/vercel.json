@@ -12,6 +12,10 @@
     {
       "source": "/backoffice",
       "destination": "/index.html"
+    },
+    {
+      "source": "/backoffice/:path*",
+      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -49,7 +53,7 @@
       ]
     },
     {
-      "source": "/backoffice",
+      "source": "/backoffice/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",

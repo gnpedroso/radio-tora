@@ -38,7 +38,7 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
   slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
 - **Backoffice** (`/backoffice`, team only): login with Discord (OAuth2, scope `identify`),
   server-side sessions in SQLite (HttpOnly cookie). Roles: **admin** (whole site) and
-  **locutor** (letters only). New accounts are pending until an admin approves them.
+  **locutor** (letters only). New people join only through a single-use invite link from an admin.
   Broadcasting and scheduling stay in AzuraCast, which has its own accounts.
 - **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Screens: `/` (site),
   `/player` (pop-up to keep open next to the Habbo client) and `/backoffice` (lazy-loaded chunk).

@@ -1,7 +1,10 @@
 import {
+  inviteCreatedSchema,
+  inviteListSchema,
   type LetterStatus,
   letterListSchema,
   meSchema,
+  type StaffRole,
   type StaffUpdate,
   staffListSchema,
   staffMemberSchema,
@@ -30,11 +33,16 @@ export const boKeys = {
   me: ['bo', 'me'] as const,
   letters: (status: LetterStatus) => ['bo', 'letters', status] as const,
   staff: ['bo', 'staff'] as const,
+  invites: ['bo', 'invites'] as const,
 };
 
 export const loginUrl = `${config.apiUrl}/auth/discord/login`;
-export const devLoginUrl = (as: 'admin' | 'locutor' | 'pending') =>
-  `${config.apiUrl}/auth/dev/login?as=${as}`;
+/** Login that also redeems an invite (the token came in the link's #fragment). */
+export const inviteLoginUrl = (token: string) => `${loginUrl}?convite=${encodeURIComponent(token)}`;
+/** Development only (API with AUTH_DEV_LOGIN=true). */
+export const devLoginUrl = (as: 'admin' | 'locutor') => `${config.apiUrl}/auth/dev/login?as=${as}`;
+export const devInviteUrl = (token: string) =>
+  `${config.apiUrl}/auth/dev/login?as=convidado&convite=${encodeURIComponent(token)}`;
 
 /** Logged-in team member, or null when there is no valid session. */
 export function useMe() {
@@ -127,5 +135,42 @@ export function useUpdateStaff() {
       ),
     onError: on401,
     onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.staff }),
+  });
+}
+
+export function useInvites() {
+  const on401 = useOn401();
+  return useQuery({
+    queryKey: boKeys.invites,
+    queryFn: async () => {
+      try {
+        return (await staffApi('/backoffice/invites', inviteListSchema)).invites;
+      } catch (err) {
+        on401(err);
+        throw err;
+      }
+    },
+    refetchInterval: 30_000,
+  });
+}
+
+export function useCreateInvite() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  return useMutation({
+    mutationFn: (role: StaffRole) =>
+      staffApi('/backoffice/invites', inviteCreatedSchema, jsonInit('POST', { role })),
+    onError: on401,
+    onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.invites }),
+  });
+}
+
+export function useRevokeInvite() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  return useMutation({
+    mutationFn: (id: number) => staffApi(`/backoffice/invites/${id}`, ok, { method: 'DELETE' }),
+    onError: on401,
+    onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.invites }),
   });
 }

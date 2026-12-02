@@ -46,8 +46,8 @@ off-air and the schedule is empty.
 
 Open http://localhost:5173/backoffice. Without a Discord app, use the test login: add
 `AUTH_DEV_LOGIN=true` to `apps/api/.env` and restart `bun run dev`; the login screen then shows
-links to enter as **admin**, **locutor** or a **pending** request (fake accounts in your local
-database). The API refuses to start in production with this flag.
+links to enter as **admin** or **locutor** (fake accounts in your local database), and an invite
+page shows "aceitar sem Discord" to test invite links as a brand-new person. The API refuses to start in production with this flag.
 
 To test the real Discord login locally, create a separate Discord app (or add the redirect
 `http://localhost:3000/auth/discord/callback` to a test app) and fill `DISCORD_CLIENT_ID`,

@@ -1,5 +1,5 @@
-import { meSchema } from '@radio-tora/shared';
-import { Hono } from 'hono';
+import { INVITE_TOKEN_REGEX, meSchema } from '@radio-tora/shared';
+import { type Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import { HttpError } from '../../lib/errors';
@@ -7,7 +7,7 @@ import { logger } from '../../lib/logger';
 import type { DiscordOAuth } from './discord-oauth';
 import { cookieNames, noStore, requireStaff, type StaffEnv } from './middleware';
 import type { AuthRepository } from './repository';
-import { type AuthService, newToken, toPublic } from './service';
+import { type AuthService, type LoginResult, newToken, toPublic } from './service';
 
 const callbackQuery = z.object({
   code: z.string().min(1).max(200).optional(),
@@ -28,6 +28,8 @@ type Deps = {
 /**
  * /auth: Discord login, session check and logout.
  * Failures always end on the backoffice page with a short code (?erro=...), never details.
+ * An invite link sends people to /auth/discord/login?convite=<token>; the token travels in the
+ * short-lived state cookie (never in Discord's URL) and is used after Discord confirms who they are.
  */
 export function authRoutes(deps: Deps) {
   const names = cookieNames(deps.secure);
@@ -43,12 +45,25 @@ export function authRoutes(deps: Deps) {
       maxAge: deps.sessionDays * 24 * 60 * 60,
     });
 
+  /** Session on success; otherwise back to the login screen with the reason. */
+  const finish = (c: Context, result: LoginResult) => {
+    if (result.kind === 'no-access') return c.redirect(back('sem-acesso'), 302);
+    if (result.kind === 'invalid-invite') return c.redirect(back('convite-invalido'), 302);
+    setSession(c, result.token);
+    return c.redirect(back(), 302);
+  };
+
   const app = new Hono<StaffEnv>()
     .use(noStore)
     .get('/discord/login', (c) => {
       if (!deps.discord) throw new HttpError(503, 'Login com Discord ainda não configurado.');
+      const invite = c.req.query('convite');
+      if (invite !== undefined && !INVITE_TOKEN_REGEX.test(invite)) {
+        return c.redirect(back('convite-invalido'), 302);
+      }
       const state = newToken();
-      setCookie(c, names.oauth, state, {
+      // "<state>.<invite>": base64url never contains a dot.
+      setCookie(c, names.oauth, invite ? `${state}.${invite}` : state, {
         httpOnly: true,
         secure: deps.secure,
         sameSite: 'Lax', // must survive the top-level redirect back from discord.com
@@ -59,7 +74,7 @@ export function authRoutes(deps: Deps) {
     })
     .get('/discord/callback', async (c) => {
       const q = callbackQuery.safeParse(c.req.query());
-      const expected = getCookie(c, names.oauth);
+      const [expected, invite] = (getCookie(c, names.oauth) ?? '').split('.');
       deleteCookie(c, names.oauth, { path: '/auth/discord', secure: deps.secure });
       if (!deps.discord || !q.success) return c.redirect(back('login'), 302);
       if (q.data.error) return c.redirect(back('cancelado'), 302);
@@ -69,17 +84,17 @@ export function authRoutes(deps: Deps) {
         return c.redirect(back('login'), 302);
       }
 
-      let result: ReturnType<AuthService['login']>;
+      let result: LoginResult;
       try {
-        result = deps.auth.login(await deps.discord.profileFromCode(q.data.code));
+        result = deps.auth.login(
+          await deps.discord.profileFromCode(q.data.code),
+          invite || undefined,
+        );
       } catch (err) {
         logger.warn('auth_discord_failed', { error: String(err) });
         return c.redirect(back('login'), 302);
       }
-      if (result.kind === 'pending') return c.redirect(back('pendente'), 302);
-      if (result.kind === 'disabled') return c.redirect(back('sem-acesso'), 302);
-      setSession(c, result.token);
-      return c.redirect(back(), 302);
+      return finish(c, result);
     })
     .get('/me', requireStaff(deps.auth, names.session), (c) =>
       c.json(meSchema.parse({ user: toPublic(c.get('staff')) })),
@@ -97,26 +112,39 @@ export function authRoutes(deps: Deps) {
     });
 
   // Development only (refused in production by env validation): log in without Discord.
+  // as=admin|locutor: fixed test accounts. as=convidado&convite=<token>: a brand-new person
+  // using an invite link (tests the whole invite flow locally).
   if (deps.devLogin) {
-    const fake = {
-      admin: { id: '100000000000000001', name: 'Admin de Teste', role: 'admin' },
-      locutor: { id: '100000000000000002', name: 'Locutor de Teste', role: 'locutor' },
-      pending: { id: '100000000000000003', name: 'Pedido de Teste', role: null },
-    } as const;
+    let guests = 0;
     app.get('/dev/login', (c) => {
-      const as = z.enum(['admin', 'locutor', 'pending']).catch('admin').parse(c.req.query('as'));
-      const who = fake[as];
+      const as = z.enum(['admin', 'locutor', 'convidado']).catch('admin').parse(c.req.query('as'));
+      if (as === 'convidado') {
+        guests += 1;
+        const id = `2${String(Date.now()).padStart(17, '0')}`.slice(0, 18);
+        const invite = c.req.query('convite');
+        return finish(
+          c,
+          deps.auth.login(
+            { id, name: `Convidado de Teste ${guests}`, avatarHash: null },
+            invite && INVITE_TOKEN_REGEX.test(invite) ? invite : undefined,
+          ),
+        );
+      }
+      const who = {
+        admin: { id: '100000000000000001', name: 'Admin de Teste' },
+        locutor: { id: '100000000000000002', name: 'Locutor de Teste' },
+      }[as];
       let staff = deps.repo.findByDiscordId(who.id);
       if (!staff) {
         staff = deps.repo.insert({
           discordId: who.id,
           name: who.name,
           avatarHash: null,
-          role: who.role,
-          status: who.role ? 'active' : 'pending',
+          role: as,
+          status: 'active',
         });
       }
-      if (staff.status !== 'active') return c.redirect(back('pendente'), 302);
+      if (staff.status !== 'active') return c.redirect(back('sem-acesso'), 302);
       setSession(c, deps.auth.startSession(staff.id));
       return c.redirect(back(), 302);
     });

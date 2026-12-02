@@ -135,7 +135,7 @@ export function createApp({
   app.use(
     cors({
       origin: (origin) => (env.CORS_ORIGINS.includes(origin) ? origin : null),
-      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization'],
       // The backoffice sends its session cookie; only the exact origins above may do that.
       credentials: true,
@@ -174,7 +174,15 @@ export function createApp({
 
   app.use('/backoffice/*', rateLimit(limiters.backoffice, ipOf));
   app.use('/backoffice/*', requireOwnOrigin(env.CORS_ORIGINS));
-  app.route('/backoffice', backofficeRoutes({ auth, letters, sessionCookie: cookies.session }));
+  app.route(
+    '/backoffice',
+    backofficeRoutes({
+      auth,
+      letters,
+      sessionCookie: cookies.session,
+      backofficeUrl: env.BACKOFFICE_URL,
+    }),
+  );
 
   app.use('/admin/*', rateLimit(limiters.admin, ipOf));
   app.use('/admin/*', requireAdmin(env.ADMIN_TOKEN, ipHashOf));

@@ -139,9 +139,14 @@ management (and later events and team). **Locutor**: letters only.
 
 ### Give someone access
 
-1. The person opens the backoffice and clicks **Entrar com Discord**. They see "Pedido enviado".
-2. An admin opens **Acessos** → **Pedidos de acesso** → **Liberar como Locutor** (or Admin).
-3. The person clicks **Entrar com Discord** again.
+1. Admin: **Acessos** → **Convidar Locutor** (or **Convidar Admin**) → **Copiar**. The link is
+   shown only once; it works once, for 24 hours.
+2. Send the link to the person (Discord, WhatsApp…).
+3. They open it → **Aceitar com Discord**. From then on they just go to `/backoffice` and log in
+   with Discord.
+
+A link that was not used yet can be cancelled in **Convites abertos**. Someone whose access was
+removed can get it back with **Devolver acesso** or a new invite.
 
 ### Remove access or change a role
 

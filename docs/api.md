@@ -34,28 +34,37 @@ Team login for the backoffice, with Discord (scope `identify`). The session is a
 `Cache-Control: no-store`. Every route except the two Discord redirects requires an `Origin` from
 `CORS_ORIGINS` when it changes something.
 
-| Method | Route                    | Description                                                                                                    |
-| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. `503` while the Discord app is not configured.       |
-| GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|pendente\|sem-acesso` on failure |
-| GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, role, status, createdAt, lastLoginAt } }` or `401`                             |
-| POST   | `/auth/logout`           | Ends this session                                                                                              |
-| POST   | `/auth/logout-all`       | Ends every session of the logged-in person                                                                     |
-| GET    | `/auth/dev/login?as=`    | **Development only** (`AUTH_DEV_LOGIN=true`): log in as `admin`, `locutor` or `pending` without Discord        |
+| Method | Route                    | Description                                                                                                                                                    |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. `503` while the Discord app is not configured.                                                       |
+| GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|pendente\|sem-acesso` on failure                                                 |
+| GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, role, status, createdAt, lastLoginAt } }` or `401`                                                                             |
+| POST   | `/auth/logout`           | Ends this session                                                                                                                                              |
+| POST   | `/auth/logout-all`       | Ends every session of the logged-in person                                                                                                                     |
+| GET    | `/auth/dev/login?as=`    | **Development only** (`AUTH_DEV_LOGIN=true`): log in as `admin` or `locutor` without Discord; `as=convidado&convite=<token>` redeems an invite as a new person |
 
-Who gets in: Discord ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` are always active admins. Anyone else
-becomes a **pending request** on first login (at most 50 kept) until an admin approves them.
+Who gets in:
+
+- Discord ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` are always active admins.
+- Team members (status `active`) just log in.
+- Anyone else needs an **invite**: the link `{BACKOFFICE_URL}/convite#<token>` leads to
+  `/auth/discord/login?convite=<token>`. After Discord, the invite is used up (single use, valid
+  for 24 h) and the person joins with the invite's role. Without a valid invite they get
+  `?erro=sem-acesso` (or `convite-invalido`) and **nothing is stored** about them.
 
 ## Backoffice (`/backoffice`)
 
 Session cookie required; `401` without one, `403` when the role does not allow the route.
 
-| Method | Route                                                 | Roles          | Description                                                                          |
-| ------ | ----------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
-| GET    | `/backoffice/letters?status=new&limit=50&before=<id>` | admin, locutor | `{ letters[], counts: { new, read, played, rejected } }`, newest first               |
-| PATCH  | `/backoffice/letters/:id`                             | admin, locutor | `{ "status": "new" \| "read" \| "played" \| "rejected" }`                            |
-| GET    | `/backoffice/staff`                                   | admin          | `{ staff[] }`: pending requests, then active, then disabled                          |
-| PATCH  | `/backoffice/staff/:id`                               | admin          | `{ role?: "admin" \| "locutor", status?: "active" \| "disabled" }`. Not on yourself. |
+| Method | Route                                                 | Roles          | Description                                                                                                |
+| ------ | ----------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| GET    | `/backoffice/letters?status=new&limit=50&before=<id>` | admin, locutor | `{ letters[], counts: { new, read, played, rejected } }`, newest first                                     |
+| PATCH  | `/backoffice/letters/:id`                             | admin, locutor | `{ "status": "new" \| "read" \| "played" \| "rejected" }`                                                  |
+| GET    | `/backoffice/staff`                                   | admin          | `{ staff[] }`: active first, then those whose access was removed                                           |
+| PATCH  | `/backoffice/staff/:id`                               | admin          | `{ role?: "admin" \| "locutor", status?: "active" \| "disabled" }`. Not on yourself.                       |
+| GET    | `/backoffice/invites`                                 | admin          | `{ invites[] }`: open invites (not used, cancelled or expired). Tokens are never listed.                   |
+| POST   | `/backoffice/invites`                                 | admin          | `{ "role": "admin" \| "locutor" }` → `201 { invite, url }`. The `url` is shown only once. At most 10 open. |
+| DELETE | `/backoffice/invites/:id`                             | admin          | Cancel an open invite                                                                                      |
 
 Disabling someone ends their sessions at once; role changes apply on their next request.
 

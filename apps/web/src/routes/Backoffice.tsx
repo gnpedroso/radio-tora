@@ -1,11 +1,22 @@
-import type { LetterStatus, Me, StaffMember, StaffRole } from '@radio-tora/shared';
+import {
+  INVITE_TOKEN_REGEX,
+  type LetterStatus,
+  type Me,
+  type StaffMember,
+  type StaffRole,
+} from '@radio-tora/shared';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
+  devInviteUrl,
   devLoginUrl,
+  inviteLoginUrl,
   loginUrl,
+  useCreateInvite,
+  useInvites,
   useLetters,
   useLogout,
   useMe,
+  useRevokeInvite,
   useSetLetterStatus,
   useStaff,
   useUpdateStaff,
@@ -13,7 +24,7 @@ import {
 import { HabboAvatar } from '../components/HabboAvatar';
 import { TreeIcon } from '../components/Icons';
 import { Window } from '../components/Window';
-import { formatLetterTime } from '../lib/time';
+import { formatDateTime, formatLetterTime } from '../lib/time';
 
 type User = Me['user'];
 type Tab = 'cartinhas' | 'acessos';
@@ -23,13 +34,30 @@ const ROLE_LABEL: Record<StaffRole, string> = { admin: 'Admin', locutor: 'Locuto
 const LOGIN_ERRORS: Record<string, string> = {
   login: 'Não deu pra entrar agora. Tenta de novo.',
   cancelado: 'Login cancelado.',
-  pendente: 'Pedido enviado! Um admin precisa liberar o seu acesso. Depois é só entrar de novo.',
-  'sem-acesso': 'Seu acesso ao backoffice foi removido. Fala com um admin da rádio.',
+  'sem-acesso':
+    'Essa conta do Discord não faz parte da equipe. Para entrar, peça um convite a um admin da rádio.',
+  'convite-invalido':
+    'Esse convite não vale mais: já foi usado, expirou ou foi cancelado. Peça outro a um admin.',
 };
+
+const isInvitePage = window.location.pathname.replace(/\/$/, '') === '/backoffice/convite';
+
+/** Reads the invite token from the link (#...) once and removes it from the address bar. */
+function takeInviteToken(): string | null {
+  const token = window.location.hash.slice(1);
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+  return INVITE_TOKEN_REGEX.test(token) ? token : null;
+}
 
 /** Team area: letters for everyone, access management for admins. */
 export function Backoffice() {
   const me = useMe();
+  const [inviteToken] = useState(() => (isInvitePage ? takeInviteToken() : null));
+
+  useEffect(() => {
+    // Already on the team: the invite page just leads to the backoffice.
+    if (me.data && isInvitePage) window.history.replaceState(null, '', '/backoffice');
+  }, [me.data]);
 
   useEffect(() => {
     document.title = 'Backoffice · Rádio Tora';
@@ -48,7 +76,7 @@ export function Backoffice() {
         {me.isError && (
           <p className="bo-msg">Não deu pra falar com a rádio. Tenta de novo já já.</p>
         )}
-        {me.data === null && <Login />}
+        {me.data === null && (isInvitePage ? <InviteLanding token={inviteToken} /> : <Login />)}
         {me.data && <Panel user={me.data} />}
       </main>
     </>
@@ -110,13 +138,13 @@ function Login() {
     >
       <div className="bo-login-in">
         {message && (
-          <p className={erro === 'pendente' ? 'bo-ok' : 'aviso'} role="status">
+          <p className="aviso" role="status">
             {message}
           </p>
         )}
         <p>
-          Entre com a sua conta do Discord. No primeiro acesso, um admin da rádio precisa liberar a
-          sua entrada.
+          Entre com a sua conta do Discord. Para o primeiro acesso, você precisa do link de convite
+          que um admin da rádio te mandou.
         </p>
         <a className="btn btn-vermelho btn-grande px" href={loginUrl}>
           Entrar com Discord
@@ -124,9 +152,39 @@ function Login() {
         {import.meta.env.DEV && (
           <p className="dim bo-dev">
             Teste local (precisa de AUTH_DEV_LOGIN=true na API):{' '}
-            <a href={devLoginUrl('admin')}>admin</a> · <a href={devLoginUrl('locutor')}>locutor</a>{' '}
-            · <a href={devLoginUrl('pending')}>pedido pendente</a>
+            <a href={devLoginUrl('admin')}>admin</a> · <a href={devLoginUrl('locutor')}>locutor</a>
           </p>
+        )}
+      </div>
+    </Window>
+  );
+}
+
+function InviteLanding({ token }: { token: string | null }) {
+  return (
+    <Window title="CONVITE PRA EQUIPE" subtitle="Rádio Tora" className="bo-login">
+      <div className="bo-login-in">
+        {token ? (
+          <>
+            <p className="bo-ok">Você foi convidado pra equipe da Rádio Tora!</p>
+            <p>
+              Entre com a sua conta do Discord pra aceitar. O convite vale uma vez só; depois disso
+              é só entrar com o Discord pelo endereço <b>/backoffice</b>.
+            </p>
+            <a className="btn btn-vermelho btn-grande px" href={inviteLoginUrl(token)}>
+              Aceitar com Discord
+            </a>
+            {import.meta.env.DEV && (
+              <p className="dim bo-dev">
+                Teste local: <a href={devInviteUrl(token)}>aceitar sem Discord</a>
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="aviso">Esse link de convite está incompleto.</p>
+            <p>Abra o link exatamente como o admin mandou, ou peça um novo.</p>
+          </>
         )}
       </div>
     </Window>
@@ -270,7 +328,6 @@ function Access({ me }: { me: User }) {
   const staff = useStaff();
   const update = useUpdateStaff();
   const groups: { title: string; items: StaffMember[] }[] = [
-    { title: 'Pedidos de acesso', items: staff.data?.filter((s) => s.status === 'pending') ?? [] },
     { title: 'Com acesso', items: staff.data?.filter((s) => s.status === 'active') ?? [] },
     { title: 'Sem acesso', items: staff.data?.filter((s) => s.status === 'disabled') ?? [] },
   ];
@@ -284,6 +341,7 @@ function Access({ me }: { me: User }) {
       subtitle="Quem entra no backoffice. Admin gere tudo; Locutor só vê as cartinhas."
     >
       <div className="bo-lista">
+        <Invites />
         {staff.isLoading && <p className="dim">Carregando…</p>}
         {staff.isError && <p className="aviso">Não deu pra carregar os acessos.</p>}
         {update.error instanceof Error && <p className="aviso">{update.error.message}</p>}
@@ -313,42 +371,12 @@ function Access({ me }: { me: User }) {
                       {s.id === me.id && <span className="dim"> (você)</span>}
                     </b>
                     <small>
-                      {s.role ? ROLE_LABEL[s.role] : 'Sem papel'}
-                      {s.lastLoginAt
-                        ? ` · último acesso ${formatLetterTime(s.lastLoginAt)}`
-                        : ` · pediu ${formatLetterTime(s.createdAt)}`}
+                      {ROLE_LABEL[s.role]}
+                      {s.lastLoginAt && ` · último acesso ${formatLetterTime(s.lastLoginAt)}`}
                     </small>
                   </div>
                   {s.id !== me.id && (
                     <div className="bo-acoes">
-                      {s.status === 'pending' && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-verde px bo-mini"
-                            disabled={update.isPending}
-                            onClick={() => set(s, { role: 'locutor', status: 'active' })}
-                          >
-                            Liberar como Locutor
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-cinza px bo-mini"
-                            disabled={update.isPending}
-                            onClick={() => set(s, { role: 'admin', status: 'active' })}
-                          >
-                            Liberar como Admin
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-vermelho px bo-mini"
-                            disabled={update.isPending}
-                            onClick={() => set(s, { status: 'disabled' })}
-                          >
-                            Recusar
-                          </button>
-                        </>
-                      )}
                       {s.status === 'active' && (
                         <>
                           <button
@@ -379,9 +407,9 @@ function Access({ me }: { me: User }) {
                           type="button"
                           className="btn btn-verde px bo-mini"
                           disabled={update.isPending}
-                          onClick={() => set(s, { role: s.role ?? 'locutor', status: 'active' })}
+                          onClick={() => set(s, { status: 'active' })}
                         >
-                          Devolver acesso ({ROLE_LABEL[s.role ?? 'locutor']})
+                          Devolver acesso ({ROLE_LABEL[s.role]})
                         </button>
                       )}
                     </div>
@@ -392,5 +420,104 @@ function Access({ me }: { me: User }) {
           ))}
       </div>
     </Window>
+  );
+}
+
+function Invites() {
+  const invites = useInvites();
+  const create = useCreateInvite();
+  const revoke = useRevokeInvite();
+  const [copied, setCopied] = useState(false);
+  const created = create.data;
+
+  const newInvite = (role: StaffRole) => {
+    setCopied(false);
+    create.mutate(role);
+  };
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <section className="bo-grupo">
+      <h3 className="px">Convidar</h3>
+      <p className="dim">
+        Gere um link e mande pra pessoa (Discord, WhatsApp…). Ele vale uma vez só, por 24 horas.
+        Depois do primeiro acesso, ela entra sempre com o próprio Discord.
+      </p>
+      <div className="bo-acoes bo-acoes-esq">
+        <button
+          type="button"
+          className="btn btn-verde px bo-mini"
+          disabled={create.isPending}
+          onClick={() => newInvite('locutor')}
+        >
+          Convidar Locutor
+        </button>
+        <button
+          type="button"
+          className="btn btn-cinza px bo-mini"
+          disabled={create.isPending}
+          onClick={() => newInvite('admin')}
+        >
+          Convidar Admin
+        </button>
+      </div>
+      {create.error instanceof Error && <p className="aviso">{create.error.message}</p>}
+      {created && (
+        <div className="bo-convite">
+          <p>
+            Link pra <b>{ROLE_LABEL[created.invite.role]}</b>. <b>Copie agora:</b> por segurança ele
+            não aparece de novo.
+          </p>
+          <div className="bo-convite-link">
+            <input
+              readOnly
+              value={created.url}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label="Link do convite"
+            />
+            <button
+              type="button"
+              className="btn btn-vermelho px bo-mini"
+              onClick={() => copy(created.url)}
+            >
+              {copied ? 'Copiado!' : 'Copiar'}
+            </button>
+          </div>
+        </div>
+      )}
+      {(invites.data?.length ?? 0) > 0 && (
+        <>
+          <p className="dim">Convites abertos (ainda não usados):</p>
+          {invites.data?.map((i) => (
+            <div key={i.id} className="bo-pessoa">
+              <div className="grow-wrap">
+                <b>Convite pra {ROLE_LABEL[i.role]}</b>
+                <small>
+                  criado {formatLetterTime(i.createdAt)}
+                  {i.createdBy && ` por ${i.createdBy}`} · vale até {formatDateTime(i.expiresAt)}
+                </small>
+              </div>
+              <div className="bo-acoes">
+                <button
+                  type="button"
+                  className="btn btn-vermelho px bo-mini"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(i.id)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </section>
   );
 }

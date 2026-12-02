@@ -3,22 +3,23 @@ import { letterSchema, letterStatusSchema } from './schemas';
 
 /**
  * Backoffice contracts (team area at /backoffice).
- * Login is done with Discord; access is granted by an admin.
+ * Login is done with Discord; people get in through a single-use invite link from an admin,
+ * and from then on simply log in with their Discord account.
  */
 
 /** admin: manages the whole site. locutor: letters only. */
 export const staffRoleSchema = z.enum(['admin', 'locutor']);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
-/** pending: logged in once, waiting for an admin. disabled: access removed. */
-export const staffStatusSchema = z.enum(['pending', 'active', 'disabled']);
+/** disabled: access removed (an admin can give it back, or send a new invite). */
+export const staffStatusSchema = z.enum(['active', 'disabled']);
 export type StaffStatus = z.infer<typeof staffStatusSchema>;
 
 export const staffMemberSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
-  role: staffRoleSchema.nullable(),
+  role: staffRoleSchema,
   status: staffStatusSchema,
   createdAt: z.string(),
   lastLoginAt: z.string().nullable(),
@@ -49,7 +50,7 @@ export const letterStatusUpdateSchema = z.object({ status: letterStatusSchema })
 /** GET /backoffice/staff */
 export const staffListSchema = z.object({ staff: z.array(staffMemberSchema) });
 
-/** PATCH /backoffice/staff/:id — approve, change role, disable or re-enable. */
+/** PATCH /backoffice/staff/:id — change role, remove or give back access. */
 export const staffUpdateSchema = z
   .object({
     role: staffRoleSchema.optional(),
@@ -57,3 +58,26 @@ export const staffUpdateSchema = z
   })
   .refine((v) => v.role !== undefined || v.status !== undefined, 'Nada para mudar');
 export type StaffUpdate = z.infer<typeof staffUpdateSchema>;
+
+/** How long an invite link stays valid. */
+export const INVITE_HOURS = 24;
+
+/** Open invite (the link itself is shown only once, when created). */
+export const inviteSchema = z.object({
+  id: z.number().int(),
+  role: staffRoleSchema,
+  createdBy: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+export type Invite = z.infer<typeof inviteSchema>;
+
+/** POST /backoffice/invites */
+export const inviteCreateSchema = z.object({ role: staffRoleSchema });
+export const inviteCreatedSchema = z.object({ invite: inviteSchema, url: z.string() });
+
+/** GET /backoffice/invites */
+export const inviteListSchema = z.object({ invites: z.array(inviteSchema) });
+
+/** Invite tokens: 32 random bytes in base64url. */
+export const INVITE_TOKEN_REGEX = /^[A-Za-z0-9_-]{43}$/;

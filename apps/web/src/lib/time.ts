@@ -25,6 +25,12 @@ export function formatLetterTime(iso: string, now = new Date()): string {
   if (minutes < 1) return 'agora';
   if (minutes < 60) return `há ${minutes} min`;
   if (minutes < 12 * 60) return `há ${Math.floor(minutes / 60)} h`;
+  return formatDateTime(iso);
+}
+
+/** "03/12 às 20:15", in Brasília time. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
   const parts = new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',

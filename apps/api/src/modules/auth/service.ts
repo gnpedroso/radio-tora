@@ -1,13 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { StaffMember, StaffUpdate } from '@radio-tora/shared';
+import {
+  INVITE_HOURS,
+  type Invite,
+  type StaffMember,
+  type StaffRole,
+  type StaffUpdate,
+} from '@radio-tora/shared';
 import { HttpError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import type { DiscordProfile } from './discord-oauth';
 import type { AuthRepository, StaffRecord } from './repository';
 
-const DAY = 24 * 60 * 60 * 1000;
-/** Pending access requests kept at most (oldest dropped): nobody can fill the table. */
-export const MAX_PENDING = 50;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+/** Open invites at most, so a mistake cannot leave many valid links around. */
+export const MAX_OPEN_INVITES = 10;
 
 export const newToken = () => randomBytes(32).toString('base64url');
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -17,8 +24,10 @@ export const toPublic = ({ discordId: _hidden, ...member }: StaffRecord): StaffM
 
 export type LoginResult =
   | { kind: 'session'; token: string; staff: StaffRecord }
-  | { kind: 'pending' }
-  | { kind: 'disabled' };
+  /** Not on the team and no invite: nothing is stored about them. */
+  | { kind: 'no-access' }
+  /** Came with an invite that was used, cancelled or expired. */
+  | { kind: 'invalid-invite' };
 
 export class AuthService {
   constructor(
@@ -28,36 +37,55 @@ export class AuthService {
 
   /**
    * Called after Discord confirms who the person is.
-   * - Discord ids listed in BOOTSTRAP_ADMIN_DISCORD_IDS are always active admins (recovery).
-   * - Unknown people become a pending request for an admin to approve.
+   * - Discord ids in BOOTSTRAP_ADMIN_DISCORD_IDS are always active admins (first access, recovery).
+   * - Team members simply log in; an invite they carry is left untouched.
+   * - Anyone else needs a valid invite: it is used up and gives them its role. Without one,
+   *   they are turned away and nothing about them is stored.
    */
-  login(profile: DiscordProfile): LoginResult {
-    const bootstrap = this.cfg.bootstrapAdminIds.includes(profile.id);
-    let staff = this.repo.findByDiscordId(profile.id);
+  login(profile: DiscordProfile, inviteToken?: string): LoginResult {
+    const existing = this.repo.findByDiscordId(profile.id);
+    if (existing) this.repo.updateProfile(existing.id, profile.name, profile.avatarHash);
 
-    if (!staff) {
-      staff = this.repo.insert({
-        discordId: profile.id,
-        name: profile.name,
-        avatarHash: profile.avatarHash,
-        role: bootstrap ? 'admin' : null,
-        status: bootstrap ? 'active' : 'pending',
-      });
-      if (!bootstrap) {
-        this.repo.prunePending(MAX_PENDING);
-        logger.info('staff_access_requested', { staffId: staff.id });
-      }
-    } else {
-      this.repo.updateProfile(staff.id, profile.name, profile.avatarHash);
-      if (bootstrap && (staff.status !== 'active' || staff.role !== 'admin')) {
+    if (this.cfg.bootstrapAdminIds.includes(profile.id)) {
+      const staff = existing ?? this.repo.insert(this.newStaff(profile, 'admin'));
+      if (staff.status !== 'active' || staff.role !== 'admin') {
         this.repo.setAccess(staff.id, 'admin', 'active');
       }
+      return this.sessionFor(staff.id);
     }
 
-    const current = this.repo.findById(staff.id);
-    if (!current || current.status === 'pending') return { kind: 'pending' };
-    if (current.status === 'disabled') return { kind: 'disabled' };
-    return { kind: 'session', token: this.startSession(current.id), staff: current };
+    if (existing?.status === 'active') return this.sessionFor(existing.id);
+
+    if (!inviteToken) return { kind: 'no-access' };
+    const invite = this.repo.claimInvite(hashToken(inviteToken));
+    if (!invite) return { kind: 'invalid-invite' };
+
+    let staffId: number;
+    if (existing) {
+      this.repo.setAccess(existing.id, invite.role, 'active');
+      staffId = existing.id;
+    } else {
+      staffId = this.repo.insert(this.newStaff(profile, invite.role)).id;
+    }
+    this.repo.setInviteUser(invite.id, staffId);
+    logger.info('staff_invite_used', { inviteId: invite.id, staffId, role: invite.role });
+    return this.sessionFor(staffId);
+  }
+
+  private newStaff(profile: DiscordProfile, role: StaffRole) {
+    return {
+      discordId: profile.id,
+      name: profile.name,
+      avatarHash: profile.avatarHash,
+      role,
+      status: 'active' as const,
+    };
+  }
+
+  private sessionFor(staffId: number): LoginResult {
+    const staff = this.repo.findById(staffId);
+    if (!staff || staff.status !== 'active') return { kind: 'no-access' };
+    return { kind: 'session', token: this.startSession(staff.id), staff };
   }
 
   startSession(staffId: number): string {
@@ -87,6 +115,31 @@ export class AuthService {
     logger.info('staff_logout_all', { staffId });
   }
 
+  /** New single-use invite. The token goes into the link and is never stored in clear. */
+  createInvite(actor: StaffRecord, role: StaffRole): { invite: Invite; token: string } {
+    if (this.repo.listOpenInvites().length >= MAX_OPEN_INVITES) {
+      throw new HttpError(400, 'Já tem muitos convites abertos. Cancele algum antes.');
+    }
+    const token = newToken();
+    const invite = this.repo.createInvite(
+      hashToken(token),
+      role,
+      actor.id,
+      new Date(Date.now() + INVITE_HOURS * HOUR),
+    );
+    logger.info('staff_invite_created', { inviteId: invite.id, actorId: actor.id, role });
+    return { invite, token };
+  }
+
+  listInvites(): Invite[] {
+    return this.repo.listOpenInvites();
+  }
+
+  revokeInvite(actor: StaffRecord, id: number): void {
+    if (!this.repo.revokeInvite(id)) throw new HttpError(404, 'Convite não encontrado');
+    logger.info('staff_invite_revoked', { inviteId: id, actorId: actor.id });
+  }
+
   listStaff(): StaffMember[] {
     return this.repo.list().map(toPublic);
   }
@@ -102,13 +155,10 @@ export class AuthService {
     const target = this.repo.findById(targetId);
     if (!target) throw new HttpError(404, 'Pessoa não encontrada');
 
-    const status = change.status ?? (target.status === 'pending' ? 'pending' : target.status);
+    const status = change.status ?? target.status;
     const role = change.role ?? target.role;
-    if (status === 'active' && !role) {
-      throw new HttpError(400, 'Escolha o papel: Admin ou Locutor.');
-    }
     this.repo.setAccess(target.id, role, status);
-    // Any change ends the person's open sessions only when access is removed.
+    // Removing access ends the person's open sessions at once.
     if (status !== 'active') this.repo.deleteSessionsOf(target.id);
     logger.info('staff_updated', { actorId: actor.id, staffId: target.id, role, status });
 

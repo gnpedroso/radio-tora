@@ -915,6 +915,39 @@ body.sem-natal .topo {
 .bo-sem-foto {
   background: var(--verde);
 }
+.bo-acoes-esq {
+  justify-content: flex-start;
+  max-width: none;
+}
+.bo-grupo > p {
+  margin: 0;
+}
+.bo-convite {
+  background: #24401f;
+  outline: 2px solid var(--verde-claro);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+}
+.bo-convite p {
+  margin: 0;
+}
+.bo-convite-link {
+  display: flex;
+  gap: 8px;
+}
+.bo-convite-link input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  background: #fff8ec;
+  color: #222;
+  border: 2px solid #000;
+}
 @media (max-width: 720px) {
   .bo .janela-cab {
     flex-wrap: wrap;

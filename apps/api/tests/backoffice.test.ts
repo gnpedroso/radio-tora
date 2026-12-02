@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { loadEnv } from '../src/env';
 import type { DiscordOAuth, DiscordProfile } from '../src/modules/auth/discord-oauth';
 import { AuthRepository } from '../src/modules/auth/repository';
-import { MAX_PENDING } from '../src/modules/auth/service';
+import { MAX_OPEN_INVITES } from '../src/modules/auth/service';
 import { ADMIN, freshIp, postLetter, setup } from './helpers';
 
 const ORIGIN = 'https://radiotora.com.br';
@@ -36,9 +36,13 @@ const start = () =>
   );
 
 /** Runs the whole Discord login and returns the session cookie ("name=value") or null. */
-async function login(who: string): Promise<{ cookie: string | null; location: string }> {
+async function login(
+  who: string,
+  invite?: string,
+): Promise<{ cookie: string | null; location: string }> {
   const ip = freshIp();
-  const begin = await ctx.app.request('/auth/discord/login', {
+  const q = invite ? `?convite=${invite}` : '';
+  const begin = await ctx.app.request(`/auth/discord/login${q}`, {
     headers: { 'x-forwarded-for': ip },
   });
   const oauthCookie = begin.headers.getSetCookie()[0]?.split(';')[0] ?? '';
@@ -63,6 +67,17 @@ const call = (path: string, cookie: string | null, init: RequestInit = {}) =>
       ...init.headers,
     },
   });
+
+/** Admin creates an invite; returns the token from the link. */
+async function invite(admin: string | null, role: 'admin' | 'locutor'): Promise<string> {
+  const res = await call('/backoffice/invites', admin, {
+    method: 'POST',
+    body: JSON.stringify({ role }),
+  });
+  expect(res.status).toBe(201);
+  const { url } = (await res.json()) as { url: string };
+  return url.split('#')[1] ?? '';
+}
 
 const staffId = (name: string) =>
   new AuthRepository(ctx.db).list().find((s) => s.name === name)?.id ?? 0;
@@ -94,12 +109,12 @@ describe('Discord login', () => {
     expect(r.location).toEndWith('?erro=login');
   });
 
-  test('unknown people become a pending request, without a session', async () => {
+  test('people without an invite are turned away and nothing is stored', async () => {
     ctx = start();
     const r = await login('ana');
     expect(r.cookie).toBeNull();
-    expect(r.location).toEndWith('?erro=pendente');
-    expect(new AuthRepository(ctx.db).list()[0]?.status).toBe('pending');
+    expect(r.location).toEndWith('?erro=sem-acesso');
+    expect(new AuthRepository(ctx.db).list()).toHaveLength(0);
   });
 
   test('bootstrap admin gets a strict HttpOnly session and /auth/me', async () => {
@@ -142,20 +157,10 @@ describe('Discord login', () => {
     expect((await call('/auth/me', cookie)).status).toBe(401);
   });
 
-  test('pending requests are capped', () => {
+  test('a malformed invite in the login link is refused before Discord', async () => {
     ctx = start();
-    const repo = new AuthRepository(ctx.db);
-    for (let i = 0; i < MAX_PENDING + 5; i++) {
-      repo.insert({
-        discordId: `9${String(i).padStart(17, '0')}`,
-        name: `P${i}`,
-        avatarHash: null,
-        role: null,
-        status: 'pending',
-      });
-    }
-    repo.prunePending(MAX_PENDING);
-    expect(repo.list()).toHaveLength(MAX_PENDING);
+    const res = await ctx.app.request('/auth/discord/login?convite=<script>');
+    expect(res.headers.get('location')).toEndWith('?erro=convite-invalido');
   });
 
   test('development login does not exist outside development', async () => {
@@ -173,22 +178,95 @@ describe('Discord login', () => {
   });
 });
 
+describe('invites', () => {
+  test('an invite gives its role, once; afterwards the person just logs in', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const token = await invite(admin, 'locutor');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const first = await login('ana', token);
+    expect(first.cookie).not.toBeNull();
+    const me = (await (await call('/auth/me', first.cookie)).json()) as { user: { role: string } };
+    expect(me.user.role).toBe('locutor');
+
+    // Same link again, by someone else: refused, nothing stored for them.
+    expect((await login('bia', token)).location).toEndWith('?erro=convite-invalido');
+    expect(staffId('Bia')).toBe(0);
+
+    // Ana comes back later without any link.
+    expect((await login('ana')).cookie).not.toBeNull();
+  });
+
+  test('the link token is stored only as a hash and never listed', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const token = await invite(admin, 'admin');
+    const rows = ctx.db.query<{ token_hash: string }, []>('SELECT token_hash FROM invites').all();
+    expect(rows[0]?.token_hash).not.toBe(token);
+    const list = await (await call('/backoffice/invites', admin)).text();
+    expect(list).not.toContain(token);
+    expect(list).toContain('"role":"admin"');
+  });
+
+  test('expired and cancelled invites do not work', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const expired = await invite(admin, 'locutor');
+    ctx.db.query("UPDATE invites SET expires_at = '2000-01-01T00:00:00.000Z'").run();
+    expect((await login('ana', expired)).location).toEndWith('?erro=convite-invalido');
+
+    const cancelled = await invite(admin, 'locutor');
+    const open = (await (await call('/backoffice/invites', admin)).json()) as {
+      invites: { id: number }[];
+    };
+    const id = open.invites[0]?.id;
+    expect((await call(`/backoffice/invites/${id}`, admin, { method: 'DELETE' })).status).toBe(200);
+    expect((await login('ana', cancelled)).location).toEndWith('?erro=convite-invalido');
+  });
+
+  test('team members logging in with a stray link do not use it up', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const token = await invite(admin, 'admin');
+    expect((await login('boot', token)).cookie).not.toBeNull();
+    expect((await login('ana', token)).cookie).not.toBeNull();
+  });
+
+  test('open invites are capped', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    for (let i = 0; i < MAX_OPEN_INVITES; i++) await invite(admin, 'locutor');
+    const res = await call('/backoffice/invites', admin, {
+      method: 'POST',
+      body: JSON.stringify({ role: 'locutor' }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  test('a new invite gives access back to someone who was removed', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    await login('ana', await invite(admin, 'locutor'));
+    await call(`/backoffice/staff/${staffId('Ana')}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'disabled' }),
+    });
+    expect((await login('ana')).location).toEndWith('?erro=sem-acesso');
+    expect((await login('ana', await invite(admin, 'admin'))).cookie).not.toBeNull();
+  });
+});
+
 describe('/backoffice access', () => {
   test('requires a session', async () => {
     ctx = start();
     expect((await call('/backoffice/letters', null)).status).toBe(401);
   });
 
-  test('a locutor reads letters but cannot manage access', async () => {
+  test('a locutor reads letters but cannot manage access or invites', async () => {
     ctx = start();
     const admin = (await login('boot')).cookie;
-    await login('ana');
-    await call(`/backoffice/staff/${staffId('Ana')}`, admin, {
-      method: 'PATCH',
-      body: JSON.stringify({ role: 'locutor', status: 'active' }),
-    });
-    const ana = (await login('ana')).cookie;
-    expect(ana).not.toBeNull();
+    const ana = (await login('ana', await invite(admin, 'locutor'))).cookie;
 
     await postLetter(ctx.app, { nick: 'Ouvinte', song: 'Last Christmas' });
     const res = await call('/backoffice/letters', ana);
@@ -199,6 +277,12 @@ describe('/backoffice access', () => {
     expect(body.counts.new).toBe(1);
 
     expect((await call('/backoffice/staff', ana)).status).toBe(403);
+    expect((await call('/backoffice/invites', ana)).status).toBe(403);
+    const create = await call('/backoffice/invites', ana, {
+      method: 'POST',
+      body: JSON.stringify({ role: 'admin' }),
+    });
+    expect(create.status).toBe(403);
   });
 
   test('changes without our Origin are refused (CSRF)', async () => {
@@ -211,6 +295,12 @@ describe('/backoffice access', () => {
       headers: { origin: 'https://evil.example' },
     });
     expect(res.status).toBe(403);
+    const forgedInvite = await call('/backoffice/invites', admin, {
+      method: 'POST',
+      body: JSON.stringify({ role: 'admin' }),
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(forgedInvite.status).toBe(403);
     const ok = await call('/backoffice/letters/1', admin, {
       method: 'PATCH',
       body: JSON.stringify({ status: 'played' }),
@@ -228,48 +318,24 @@ describe('/backoffice access', () => {
     expect(res.status).toBe(400);
   });
 
-  test('approving needs a role', async () => {
+  test('removing someone ends their sessions immediately', async () => {
     ctx = start();
     const admin = (await login('boot')).cookie;
-    await login('bia');
-    const res = await call(`/backoffice/staff/${staffId('Bia')}`, admin, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'active' }),
-    });
-    expect(res.status).toBe(400);
-  });
-
-  test('disabling someone ends their sessions immediately', async () => {
-    ctx = start();
-    const admin = (await login('boot')).cookie;
-    await login('ana');
-    const id = staffId('Ana');
-    await call(`/backoffice/staff/${id}`, admin, {
-      method: 'PATCH',
-      body: JSON.stringify({ role: 'admin', status: 'active' }),
-    });
-    const ana = (await login('ana')).cookie;
+    const ana = (await login('ana', await invite(admin, 'admin'))).cookie;
     expect((await call('/backoffice/staff', ana)).status).toBe(200);
 
-    await call(`/backoffice/staff/${id}`, admin, {
+    await call(`/backoffice/staff/${staffId('Ana')}`, admin, {
       method: 'PATCH',
       body: JSON.stringify({ status: 'disabled' }),
     });
     expect((await call('/auth/me', ana)).status).toBe(401);
-    expect((await login('ana')).location).toEndWith('?erro=sem-acesso');
   });
 
   test('a role change applies on the next request', async () => {
     ctx = start();
     const admin = (await login('boot')).cookie;
-    await login('ana');
-    const id = staffId('Ana');
-    await call(`/backoffice/staff/${id}`, admin, {
-      method: 'PATCH',
-      body: JSON.stringify({ role: 'admin', status: 'active' }),
-    });
-    const ana = (await login('ana')).cookie;
-    await call(`/backoffice/staff/${id}`, admin, {
+    const ana = (await login('ana', await invite(admin, 'admin'))).cookie;
+    await call(`/backoffice/staff/${staffId('Ana')}`, admin, {
       method: 'PATCH',
       body: JSON.stringify({ role: 'locutor' }),
     });

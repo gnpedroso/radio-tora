@@ -158,11 +158,14 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
 ### D24. Backoffice with Discord login (replaces "no login on the website")
 
 - **Decision:** a team area at `/backoffice`, with login through Discord (OAuth2, scope
-  `identify`). Two roles: **admin** (the whole site) and **locutor** (letters only). Unknown
-  accounts become pending requests that an admin approves. Server-side sessions in SQLite.
+  `identify`). Two roles: **admin** (the whole site) and **locutor** (letters only). New people
+  get in only through a single-use invite link created by an admin; afterwards they just log in
+  with Discord. Server-side sessions in SQLite.
 - **Considered:** own usernames and passwords (we would have to store and protect passwords,
-  resets and 2FA); keeping terminal-only moderation (impractical for the DJs).
-- **Why:** the team already has Discord accounts; no passwords live on our side; approval by an
-  admin avoids collecting Discord ids by hand. The terminal `ADMIN_TOKEN` stays for emergencies.
+  resets and 2FA); access requests approved by an admin (strangers could fill the queue);
+  typing each person's Discord id (needs Developer Mode); terminal-only moderation.
+- **Why:** the team already has Discord accounts; no passwords live on our side; invites cost
+  the team no effort and strangers leave no trace. The terminal `ADMIN_TOKEN` stays for
+  emergencies.
 - **Phases:** 1) login, letters and access management (done); 2) events and team managed in the
   backoffice (they move from `apps/web/src/content/` and the seed to the database); 3) audit log.

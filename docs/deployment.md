@@ -416,7 +416,7 @@ channel is needed, only a Discord **application** (it gives the login button its
    ```
 
 6. Open `https://www.radiotora.com.br/backoffice` → **Entrar com Discord** → authorize. You land
-   in the backoffice as Admin. Add the rest of the team as described in
+   in the backoffice as Admin. Invite the rest of the team as described in
    [operations.md → Backoffice](operations.md#backoffice).
 
 The other backoffice settings (`PUBLIC_API_URL`, `BACKOFFICE_URL`, `SESSION_DAYS`) are already in
@@ -435,5 +435,5 @@ The other backoffice settings (`PUBLIC_API_URL`, `BACKOFFICE_URL`, `SESSION_DAYS
 - [ ] A push to `main` deploys automatically.
 - [ ] Daily backup cron installed and one restore tested ([operations.md](operations.md#backups)).
 - [ ] 2FA on AzuraCast admin and Registro.br.
-- [ ] Backoffice: you can log in with Discord; a second account appears as a pending request.
+- [ ] Backoffice: you can log in with Discord; another account without an invite is refused; an invite link works once.
 - [ ] Headers checked at https://securityheaders.com for the website and the API.

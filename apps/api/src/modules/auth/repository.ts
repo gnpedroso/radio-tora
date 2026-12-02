@@ -1,4 +1,4 @@
-import type { StaffMember, StaffRole, StaffStatus } from '@radio-tora/shared';
+import type { Invite, StaffMember, StaffRole, StaffStatus } from '@radio-tora/shared';
 import type { DB } from '../../db/client';
 
 type StaffRow = {
@@ -27,7 +27,8 @@ const toStaff = (r: StaffRow): StaffRecord => ({
   discordId: r.discord_id,
   name: r.name,
   avatarUrl: discordAvatarUrl(r.discord_id, r.avatar_hash),
-  role: r.role,
+  // Rows always have a role now (access requests without one no longer exist).
+  role: r.role ?? 'locutor',
   status: r.status,
   createdAt: r.created_at,
   lastLoginAt: r.last_login_at,
@@ -59,7 +60,7 @@ export class AuthRepository {
     discordId: string;
     name: string;
     avatarHash: string | null;
-    role: StaffRole | null;
+    role: StaffRole;
     status: StaffStatus;
   }): StaffRecord {
     const row = this.db
@@ -86,33 +87,21 @@ export class AuthRepository {
       .run({ id, now: nowIso() });
   }
 
-  setAccess(id: number, role: StaffRole | null, status: StaffStatus): void {
+  setAccess(id: number, role: StaffRole, status: StaffStatus): void {
     this.db
       .query('UPDATE staff SET role = $role, status = $status WHERE id = $id')
       .run({ id, role, status });
   }
 
-  /** Pending requests first, then active, then disabled; newest first inside each group. */
+  /** Active people first, then those without access; oldest first inside each group. */
   list(): StaffRecord[] {
     return this.db
       .query<StaffRow, []>(
         `SELECT ${COLUMNS} FROM staff
-         ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END,
-                  created_at DESC`,
+         ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, created_at ASC`,
       )
       .all()
       .map(toStaff);
-  }
-
-  /** Keeps at most `max` pending requests (drops the oldest): no unbounded growth. */
-  prunePending(max: number): void {
-    this.db
-      .query(
-        `DELETE FROM staff WHERE id IN (
-           SELECT id FROM staff WHERE status = 'pending'
-           ORDER BY created_at DESC LIMIT -1 OFFSET $max)`,
-      )
-      .run({ max });
   }
 
   // ---------- sessions ----------
@@ -143,6 +132,85 @@ export class AuthRepository {
 
   deleteSessionsOf(staffId: number): void {
     this.db.query('DELETE FROM sessions WHERE staff_id = $staffId').run({ staffId });
+  }
+
+  // ---------- invites ----------
+
+  createInvite(tokenHash: string, role: StaffRole, createdBy: number, expiresAt: Date): Invite {
+    const row = this.db
+      .query<
+        { id: number },
+        { tokenHash: string; role: string; createdBy: number; expiresAt: string }
+      >(
+        `INSERT INTO invites (token_hash, role, created_by, expires_at)
+         VALUES ($tokenHash, $role, $createdBy, $expiresAt) RETURNING id`,
+      )
+      .get({ tokenHash, role, createdBy, expiresAt: expiresAt.toISOString() });
+    const invite = row ? this.listOpenInvites().find((i) => i.id === row.id) : undefined;
+    if (!invite) throw new Error('invite_insert_failed');
+    return invite;
+  }
+
+  /** Invites not used, not cancelled and not expired. The token itself is never stored. */
+  listOpenInvites(): Invite[] {
+    return this.db
+      .query<
+        {
+          id: number;
+          role: StaffRole;
+          created_by: string | null;
+          created_at: string;
+          expires_at: string;
+        },
+        { now: string }
+      >(
+        `SELECT i.id, i.role, s.name AS created_by, i.created_at, i.expires_at
+         FROM invites i LEFT JOIN staff s ON s.id = i.created_by
+         WHERE i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $now
+         ORDER BY i.created_at DESC`,
+      )
+      .all({ now: nowIso() })
+      .map((r) => ({
+        id: r.id,
+        role: r.role,
+        createdBy: r.created_by,
+        createdAt: r.created_at,
+        expiresAt: r.expires_at,
+      }));
+  }
+
+  revokeInvite(id: number): boolean {
+    return (
+      this.db
+        .query(
+          `UPDATE invites SET revoked_at = $now
+           WHERE id = $id AND used_at IS NULL AND revoked_at IS NULL`,
+        )
+        .run({ id, now: nowIso() }).changes > 0
+    );
+  }
+
+  /**
+   * Claims an open invite in one statement (only the first caller gets it, even if two people
+   * use the same link at the same time). Returns its role, or null if it is not usable.
+   */
+  claimInvite(tokenHash: string): { id: number; role: StaffRole } | null {
+    return (
+      this.db
+        .query<{ id: number; role: StaffRole }, { tokenHash: string; now: string }>(
+          `UPDATE invites SET used_at = $now
+           WHERE token_hash = $tokenHash AND used_at IS NULL AND revoked_at IS NULL
+             AND expires_at > $now
+           RETURNING id, role`,
+        )
+        .get({ tokenHash, now: nowIso() }) ?? null
+    );
+  }
+
+  setInviteUser(inviteId: number, staffId: number): void {
+    this.db
+      .query('UPDATE invites SET used_by = $staffId WHERE id = $inviteId')
+      .run({ inviteId, staffId });
   }
 
   purgeExpiredSessions(): number {

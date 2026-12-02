@@ -1,4 +1,5 @@
 import {
+  inviteCreateSchema,
   letterListQuerySchema,
   letterStatusUpdateSchema,
   staffUpdateSchema,
@@ -28,12 +29,13 @@ async function jsonBody(c: {
 /**
  * /backoffice: team area. Session cookie required (see requireStaff).
  * - letters: admin and locutor
- * - staff (access management): admin only
+ * - staff and invites (access management): admin only
  */
 export function backofficeRoutes(deps: {
   auth: AuthService;
   letters: LettersRepository;
   sessionCookie: string;
+  backofficeUrl: string;
 }) {
   const anyStaff = requireStaff(deps.auth, deps.sessionCookie, ['admin', 'locutor']);
   const adminOnly = requireStaff(deps.auth, deps.sessionCookie, ['admin']);
@@ -67,5 +69,16 @@ export function backofficeRoutes(deps: {
       const id = idParam.parse(c.req.param('id'));
       const change = staffUpdateSchema.parse(await jsonBody(c));
       return c.json({ member: deps.auth.updateStaff(c.get('staff'), id, change) });
+    })
+    .get('/invites', adminOnly, (c) => c.json({ invites: deps.auth.listInvites() }))
+    .post('/invites', adminOnly, async (c) => {
+      const { role } = inviteCreateSchema.parse(await jsonBody(c));
+      const { invite, token } = deps.auth.createInvite(c.get('staff'), role);
+      // The token goes after "#": browsers never send it to servers or in Referer headers.
+      return c.json({ invite, url: `${deps.backofficeUrl}/convite#${token}` }, 201);
+    })
+    .delete('/invites/:id', adminOnly, (c) => {
+      deps.auth.revokeInvite(c.get('staff'), idParam.parse(c.req.param('id')));
+      return c.json({ ok: true });
     });
 }

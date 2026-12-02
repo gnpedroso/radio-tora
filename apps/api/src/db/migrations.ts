@@ -80,4 +80,24 @@ export const migrations: { id: number; name: string; sql: string }[] = [
       CREATE INDEX idx_sessions_expires ON sessions (expires_at);
     `,
   },
+  {
+    id: 5,
+    name: 'backoffice_invites',
+    // Access is by single-use invite links only; access requests are gone.
+    sql: `
+      DELETE FROM staff WHERE status = 'pending';
+      CREATE TABLE invites (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        token_hash  TEXT    NOT NULL UNIQUE,
+        role        TEXT    NOT NULL CHECK (role IN ('admin','locutor')),
+        created_by  INTEGER REFERENCES staff (id) ON DELETE SET NULL,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        expires_at  TEXT    NOT NULL,
+        used_at     TEXT,
+        used_by     INTEGER REFERENCES staff (id) ON DELETE SET NULL,
+        revoked_at  TEXT
+      );
+      CREATE INDEX idx_invites_open ON invites (used_at, revoked_at, expires_at);
+    `,
+  },
 ];
