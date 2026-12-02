@@ -74,8 +74,10 @@ export function useLogout(everywhere = false) {
     mutationFn: () =>
       staffApi(everywhere ? '/auth/logout-all' : '/auth/logout', ok, { method: 'POST' }),
     onSettled: () => {
-      qc.removeQueries({ queryKey: ['bo'] });
+      // First mark "nobody logged in" (the screen switches to the login), then drop the rest.
+      // Removing the `me` query itself would leave the screen watching a dead query.
       qc.setQueryData(boKeys.me, null);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] === 'bo' && q.queryKey[1] !== 'me' });
     },
   });
 }
