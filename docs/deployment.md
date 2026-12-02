@@ -237,7 +237,7 @@ Add each record with **NOVA ENTRADA**, then **SALVAR ALTERAÇÕES**:
 ### Check propagation (Mac)
 
 ```bash
-dig +short NS radiotora.com.br                        # a.auto.dns.br, b.auto.dns.br
+dig +short NS radiotora.com.br                        # a.sec.dns.br, b.sec.dns.br
 dig +short @a.sec.dns.br radio .radiotora.com.br      # published at the source
 dig +short @1.1.1.1 radio.radiotora.com.br            # visible to public resolvers
 ```
