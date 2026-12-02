@@ -1,13 +1,3 @@
-/** Today's date as YYYY-MM-DD in the given timezone. */
-export function todayIso(timeZone: string, now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
-
 /** "11/12" and "sexta" for a YYYY-MM-DD date. */
 export function formatEventDate(iso: string): { day: string; weekday: string } {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];

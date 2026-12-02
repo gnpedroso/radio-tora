@@ -179,3 +179,11 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
 - **Considered:** proving ownership with a code in the Habbo motto.
 - **Why:** only a few invited people use the backoffice, so trust is enough; the link prepares
   backoffice phase 2 (team page and live presenter tied to real accounts).
+
+### D26. Team and events managed in the backoffice (replaces D23)
+
+- **Decision:** upcoming events live in the database (`events` table; the 11/12 event was moved
+  there by a migration) and are edited by admins in the backoffice, like the website team.
+  The site reads `GET /events` and `GET /team` (cached 60 s).
+- **Why:** with the backoffice in place, a commit per event or a terminal command per team
+  change was more work than it is worth. The terminal `PUT /admin/team` stays for emergencies.

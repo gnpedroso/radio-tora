@@ -4,10 +4,16 @@ import {
   type LetterStatus,
   letterListSchema,
   meSchema,
+  type RadioEventInput,
+  radioEventAdminListSchema,
+  radioEventSchema,
   type StaffRole,
   type StaffUpdate,
   staffListSchema,
   staffMemberSchema,
+  type TeamMemberInput,
+  teamListSchema,
+  teamMemberSchema,
 } from '@radio-tora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -34,6 +40,8 @@ export const boKeys = {
   letters: (status: LetterStatus) => ['bo', 'letters', status] as const,
   staff: ['bo', 'staff'] as const,
   invites: ['bo', 'invites'] as const,
+  team: ['bo', 'team'] as const,
+  events: ['bo', 'events'] as const,
 };
 
 export const loginUrl = `${config.apiUrl}/auth/discord/login`;
@@ -190,4 +198,93 @@ export function useSetHabboNick() {
       qc.invalidateQueries({ queryKey: boKeys.staff });
     },
   });
+}
+
+// ---------------------------------------------------------------- team (admin)
+
+export function useTeamAdmin() {
+  const on401 = useOn401();
+  return useQuery({
+    queryKey: boKeys.team,
+    queryFn: async () => {
+      try {
+        return (await staffApi('/backoffice/team', teamListSchema)).members;
+      } catch (err) {
+        on401(err);
+        throw err;
+      }
+    },
+  });
+}
+
+/** add / edit / remove / reorder; every change reloads the list. */
+export function useTeamChange() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  const member = z.object({ member: teamMemberSchema });
+  const done = { onError: on401, onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.team }) };
+  return {
+    add: useMutation({
+      mutationFn: (input: TeamMemberInput) =>
+        staffApi('/backoffice/team', member, jsonInit('POST', input)),
+      ...done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: number; input: TeamMemberInput }) =>
+        staffApi(`/backoffice/team/${id}`, member, jsonInit('PATCH', input)),
+      ...done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => staffApi(`/backoffice/team/${id}`, ok, { method: 'DELETE' }),
+      ...done,
+    }),
+    reorder: useMutation({
+      mutationFn: (ids: number[]) =>
+        staffApi('/backoffice/team/order', teamListSchema, jsonInit('PUT', { ids })),
+      ...done,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- events (admin)
+
+export function useEventsAdmin() {
+  const on401 = useOn401();
+  return useQuery({
+    queryKey: boKeys.events,
+    queryFn: async () => {
+      try {
+        return await staffApi('/backoffice/events', radioEventAdminListSchema);
+      } catch (err) {
+        on401(err);
+        throw err;
+      }
+    },
+  });
+}
+
+export function useEventChange() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  const event = z.object({ event: radioEventSchema });
+  const done = {
+    onError: on401,
+    onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.events }),
+  };
+  return {
+    add: useMutation({
+      mutationFn: (input: RadioEventInput) =>
+        staffApi('/backoffice/events', event, jsonInit('POST', input)),
+      ...done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: number; input: RadioEventInput }) =>
+        staffApi(`/backoffice/events/${id}`, event, jsonInit('PATCH', input)),
+      ...done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => staffApi(`/backoffice/events/${id}`, ok, { method: 'DELETE' }),
+      ...done,
+    }),
+  };
 }

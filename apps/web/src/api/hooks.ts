@@ -2,6 +2,7 @@ import {
   type LetterInput,
   type NowPlaying,
   nowPlayingSchema,
+  radioEventListSchema,
   scheduleTodaySchema,
   teamMemberSchema,
 } from '@radio-tora/shared';
@@ -15,6 +16,7 @@ export const keys = {
   nowPlaying: ['now-playing'] as const,
   scheduleToday: ['schedule', 'today'] as const,
   team: ['team'] as const,
+  events: ['events'] as const,
 };
 
 /**
@@ -60,6 +62,14 @@ export const useTeam = () =>
   useQuery({
     queryKey: keys.team,
     queryFn: () => api('/team', z.object({ members: z.array(teamMemberSchema) })),
+    staleTime: 5 * 60_000,
+  });
+
+/** Upcoming events (managed in the backoffice). */
+export const useEvents = () =>
+  useQuery({
+    queryKey: keys.events,
+    queryFn: async () => (await api('/events', radioEventListSchema)).events,
     staleTime: 5 * 60_000,
   });
 

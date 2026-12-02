@@ -27,9 +27,11 @@ import { HabboAvatar } from '../components/HabboAvatar';
 import { TreeIcon } from '../components/Icons';
 import { Window } from '../components/Window';
 import { formatDateTime, formatLetterTime } from '../lib/time';
+import { EventsAdmin } from './backoffice/EventsAdmin';
+import { TeamAdmin } from './backoffice/TeamAdmin';
 
 type User = Me['user'];
-type Tab = 'cartinhas' | 'acessos';
+type Tab = 'cartinhas' | 'equipe' | 'eventos' | 'acessos';
 
 const ROLE_LABEL: Record<StaffRole, string> = { admin: 'Admin', locutor: 'Locutor' };
 
@@ -300,12 +302,21 @@ function Panel({ user }: { user: User }) {
           <TabButton current={tab} value="cartinhas" onSelect={setTab}>
             Cartinhas
           </TabButton>
+          <TabButton current={tab} value="equipe" onSelect={setTab}>
+            Equipe
+          </TabButton>
+          <TabButton current={tab} value="eventos" onSelect={setTab}>
+            Eventos
+          </TabButton>
           <TabButton current={tab} value="acessos" onSelect={setTab}>
             Acessos
           </TabButton>
         </div>
       )}
-      {tab === 'cartinhas' || !isAdmin ? <Letters /> : <Access me={user} />}
+      {(tab === 'cartinhas' || !isAdmin) && <Letters />}
+      {isAdmin && tab === 'equipe' && <TeamAdmin />}
+      {isAdmin && tab === 'eventos' && <EventsAdmin />}
+      {isAdmin && tab === 'acessos' && <Access me={user} />}
     </>
   );
 }

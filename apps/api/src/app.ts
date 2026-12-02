@@ -17,6 +17,9 @@ import { AuthRepository } from './modules/auth/repository';
 import { authRoutes } from './modules/auth/routes';
 import { AuthService } from './modules/auth/service';
 import { backofficeRoutes } from './modules/backoffice/routes';
+import { EventsRepository } from './modules/events/repository';
+import { eventsRoutes } from './modules/events/routes';
+import { EventsService } from './modules/events/service';
 import { healthRoutes } from './modules/health/routes';
 import { DiscordNotifier, type LetterNotifier } from './modules/letters/discord';
 import { LettersRepository } from './modules/letters/repository';
@@ -28,6 +31,7 @@ import { scheduleRoutes } from './modules/schedule/routes';
 import { ScheduleService } from './modules/schedule/service';
 import { TeamRepository } from './modules/team/repository';
 import { teamRoutes } from './modules/team/routes';
+import { TeamService } from './modules/team/service';
 
 const MINUTE = 60_000;
 
@@ -67,6 +71,7 @@ export function createApp({
     notifier ??
     (env.DISCORD_WEBHOOK_URL ? new DiscordNotifier(env.DISCORD_WEBHOOK_URL) : undefined);
   const lettersService = new LettersService(letters, discord);
+  const habbo = habboLookup ?? habboPublicApi(env.HABBO_HOTEL);
   const authRepo = new AuthRepository(db);
   const auth = new AuthService(
     authRepo,
@@ -74,7 +79,7 @@ export function createApp({
       bootstrapAdminIds: env.BOOTSTRAP_ADMIN_DISCORD_IDS,
       sessionDays: env.SESSION_DAYS,
     },
-    habboLookup ?? habboPublicApi(env.HABBO_HOTEL),
+    habbo,
   );
   const oauth =
     discordOAuth ??
@@ -85,6 +90,9 @@ export function createApp({
           redirectUri: `${env.PUBLIC_API_URL}/auth/discord/callback`,
         })
       : undefined);
+  const eventsRepo = new EventsRepository(db);
+  const teamService = new TeamService(team, habbo);
+  const eventsService = new EventsService(eventsRepo, env.TIMEZONE);
   const secureCookies = env.NODE_ENV === 'production';
   const cookies = cookieNames(secureCookies);
   const np =
@@ -157,6 +165,7 @@ export function createApp({
   app.route('/now-playing', nowPlayingRoutes(np, ipOf));
   app.route('/schedule', scheduleRoutes(schedule, env.TIMEZONE));
   app.route('/team', teamRoutes(team));
+  app.route('/events', eventsRoutes(eventsRepo, env.TIMEZONE));
 
   app.use('/letters', rateLimit(limiters.letters, ipOf));
   app.use(
@@ -189,6 +198,8 @@ export function createApp({
       letters,
       sessionCookie: cookies.session,
       backofficeUrl: env.BACKOFFICE_URL,
+      team: teamService,
+      events: eventsService,
     }),
   );
 

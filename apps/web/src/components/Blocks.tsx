@@ -1,7 +1,6 @@
-import { useScheduleToday, useTeam } from '../api/hooks';
-import { events } from '../content/events';
+import { useEvents, useScheduleToday, useTeam } from '../api/hooks';
 import { config } from '../lib/config';
-import { daysUntil, formatEventDate, todayIso } from '../lib/time';
+import { daysUntil, formatEventDate } from '../lib/time';
 import { HabboAvatar } from './HabboAvatar';
 import { Window } from './Window';
 
@@ -31,18 +30,18 @@ export function ChristmasCountdown() {
 }
 
 export function UpcomingEvents() {
-  const today = todayIso(config.timeZone);
-  const upcoming = events
-    .filter((e) => e.date >= today)
-    .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`));
+  const { data, isLoading, isError } = useEvents();
+  const upcoming = data ?? [];
   return (
     <Window id="eventos" title="PRÓXIMOS EVENTOS" subtitle="Anota na agenda, lenhador">
       <ul className="eventos">
-        {upcoming.length === 0 && <li className="dim">Nenhum evento marcado por enquanto.</li>}
+        {isLoading && <li className="dim">Carregando…</li>}
+        {isError && <li className="dim">Não deu pra carregar os eventos.</li>}
+        {data?.length === 0 && <li className="dim">Nenhum evento marcado por enquanto.</li>}
         {upcoming.map((e) => {
           const { day, weekday } = formatEventDate(e.date);
           return (
-            <li key={`${e.date}-${e.title}`} className="evento">
+            <li key={e.id} className="evento">
               <span className="evento-data px">
                 <b>{day}</b>
                 <span>{weekday}</span>

@@ -990,6 +990,37 @@ body.sem-natal .topo {
   color: #222;
   border: 2px solid #000;
 }
+/* Backoffice forms (team member, event). */
+.bo-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+.bo-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #fff;
+  font-size: 13px;
+  flex: 1 1 160px;
+}
+.bo-form .bo-form-largo {
+  flex-basis: 100%;
+}
+.bo-form input {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 9px;
+  background: #fff8ec;
+  color: #222;
+  border: 2px solid #000;
+  min-width: 0;
+}
+.bo-form-evento label:not(.bo-form-largo) {
+  flex: 0 1 200px;
+}
 @media (max-width: 720px) {
   .bo .janela-cab {
     flex-wrap: wrap;

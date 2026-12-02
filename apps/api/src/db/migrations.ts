@@ -110,4 +110,24 @@ export const migrations: { id: number; name: string; sql: string }[] = [
         WHERE habbo_nick IS NOT NULL;
     `,
   },
+  {
+    id: 7,
+    name: 'events',
+    // Upcoming events move from apps/web/src/content/events.ts to the database (backoffice).
+    sql: `
+      CREATE TABLE events (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        date        TEXT    NOT NULL,
+        time        TEXT,
+        title       TEXT    NOT NULL,
+        details     TEXT,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        updated_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      CREATE INDEX idx_events_date ON events (date, time);
+      INSERT INTO events (date, time, title, details) VALUES
+        ('2026-12-11', '20:00', 'Premiação dos rankings',
+         'Entrega dos prêmios dos rankings da Carpintaria.');
+    `,
+  },
 ];

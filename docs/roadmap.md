@@ -21,8 +21,7 @@
 - **"Recently played"** section (AzuraCast already returns the history).
 - **Monitoring:** uptime checks (e.g. Uptime Kuma) alerting Discord when the radio or API is down.
 - **Turn off AzuraCast public pages** once the website is the only public player (see operations).
-- **Backoffice phase 2:** events and team managed in the backoffice (database instead of
-  `apps/web/src/content/events.ts` and the seed).
+- **Schedule follows live DJs:** "Programação de hoje" updates as soon as a DJ goes live.
 - **Backoffice phase 3:** audit log (who changed what and when), visible to admins.
 - **Nick verification** through a code in the Habbo profile motto (would make nick-based features trustworthy
   and would enable rewards).

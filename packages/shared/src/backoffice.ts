@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { habboNickSchema, letterSchema, letterStatusSchema } from './schemas';
+import {
+  cleanText,
+  habboNickSchema,
+  letterSchema,
+  letterStatusSchema,
+  radioEventSchema,
+  teamMemberSchema,
+} from './schemas';
 
 /**
  * Backoffice contracts (team area at /backoffice).
@@ -86,3 +93,58 @@ export const INVITE_TOKEN_REGEX = /^[A-Za-z0-9_-]{43}$/;
 
 /** PUT /auth/me/habbo — link (or change) your own Habbo nick. */
 export const habboNickUpdateSchema = z.object({ habboNick: habboNickSchema });
+
+// ---------------------------------------------------------------- team (admin)
+
+export const TEAM_LIMITS = { role: 32, members: 30 } as const;
+
+/** POST /backoffice/team and PATCH /backoffice/team/:id */
+export const teamMemberInputSchema = z.object({
+  nick: habboNickSchema,
+  role: cleanText(TEAM_LIMITS.role).pipe(z.string().min(1, 'Diga o cargo')),
+});
+export type TeamMemberInput = z.input<typeof teamMemberInputSchema>;
+
+/** PUT /backoffice/team/order: every member id, in the new order. */
+export const teamOrderSchema = z.object({
+  ids: z.array(z.number().int().positive()).max(TEAM_LIMITS.members),
+});
+
+export const teamListSchema = z.object({ members: z.array(teamMemberSchema) });
+
+// ---------------------------------------------------------------- events (admin)
+
+export const EVENT_LIMITS = { title: 60, details: 140 } as const;
+
+/** A real calendar date (YYYY-MM-DD). */
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida')
+  .refine((d) => {
+    const [y, m, day] = d.split('-').map(Number) as [number, number, number];
+    const t = new Date(Date.UTC(y, m - 1, day));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day;
+  }, 'Data inválida');
+
+/** POST /backoffice/events and PATCH /backoffice/events/:id */
+export const radioEventInputSchema = z.object({
+  date: isoDate,
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida')
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  title: cleanText(EVENT_LIMITS.title).pipe(z.string().min(2, 'Dê um título ao evento')),
+  details: cleanText(EVENT_LIMITS.details)
+    .nullable()
+    .optional()
+    .transform((v) => v || null),
+});
+export type RadioEventInput = z.input<typeof radioEventInputSchema>;
+
+/** GET /backoffice/events: upcoming first, then the last 30 days. */
+export const radioEventAdminListSchema = z.object({
+  upcoming: z.array(radioEventSchema),
+  past: z.array(radioEventSchema),
+});

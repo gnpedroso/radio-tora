@@ -15,6 +15,7 @@ the `Retry-After` header.
 | GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect). |
 | GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`        |
 | GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                        |
+| GET    | `/events`             | Upcoming events (today onwards, Brasília): `{ events: [{ id, date, time, title, details }] }`. Cached 60 s.                |
 | POST   | `/letters`            | Send a letter. Body `{ nick, song, message?, website? }` → `201 { ok, id }`                                                |
 
 `website` is a honeypot: humans leave it empty; if filled, the API pretends success and stores
@@ -66,6 +67,15 @@ Session cookie required; `401` without one, `403` when the role does not allow t
 | GET    | `/backoffice/invites`                                 | admin          | `{ invites[] }`: open invites (not used, cancelled or expired). Tokens are never listed.                   |
 | POST   | `/backoffice/invites`                                 | admin          | `{ "role": "admin" \| "locutor" }` → `201 { invite, url }`. The `url` is shown only once. At most 10 open. |
 | DELETE | `/backoffice/invites/:id`                             | admin          | Cancel an open invite                                                                                      |
+| GET    | `/backoffice/team`                                    | admin          | `{ members[] }` in website order                                                                           |
+| POST   | `/backoffice/team`                                    | admin          | `{ nick, role }` → `201 { member }`. Nick checked in Habbo (official spelling kept); unique; at most 30    |
+| PATCH  | `/backoffice/team/:id`                                | admin          | `{ nick, role }` → `{ member }`                                                                            |
+| DELETE | `/backoffice/team/:id`                                | admin          | Remove from the website team                                                                               |
+| PUT    | `/backoffice/team/order`                              | admin          | `{ ids: [...] }` with every member id in the new order (`409` if the list changed meanwhile)               |
+| GET    | `/backoffice/events`                                  | admin          | `{ upcoming[], past[] }` (past = last 30 days)                                                             |
+| POST   | `/backoffice/events`                                  | admin          | `{ date: "YYYY-MM-DD", time?: "HH:MM" \| null, title, details? }` → `201 { event }`                        |
+| PATCH  | `/backoffice/events/:id`                              | admin          | Same body → `{ event }`                                                                                    |
+| DELETE | `/backoffice/events/:id`                              | admin          | Delete an event                                                                                            |
 
 Disabling someone ends their sessions at once; role changes apply on their next request.
 
@@ -79,11 +89,11 @@ Habbo cannot be reached, the nick is accepted as typed. One nick per team member
 Header: `Authorization: Bearer <ADMIN_TOKEN>` (from `infra/.env.api`). Responses are
 `Cache-Control: no-store`.
 
-| Method | Route                                            | Description                                                               |
-| ------ | ------------------------------------------------ | ------------------------------------------------------------------------- |
-| GET    | `/admin/letters?status=new&limit=50&before=<id>` | List letters, newest first. `status`: `new`, `read`, `played`, `rejected` |
-| PATCH  | `/admin/letters/:id`                             | `{ "status": "read" \| "played" \| "rejected" \| "new" }`                 |
-| PUT    | `/admin/team`                                    | Replace the team: `{ "members": [{ "nick": "...", "role": "..." }] }`     |
+| Method | Route                                            | Description                                                                                                  |
+| ------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| GET    | `/admin/letters?status=new&limit=50&before=<id>` | List letters, newest first. `status`: `new`, `read`, `played`, `rejected`                                    |
+| PATCH  | `/admin/letters/:id`                             | `{ "status": "read" \| "played" \| "rejected" \| "new" }`                                                    |
+| PUT    | `/admin/team`                                    | Emergency only (normally: backoffice). Replace the team: `{ "members": [{ "nick": "...", "role": "..." }] }` |
 
 ```bash
 TOKEN=$(grep ^ADMIN_TOKEN ~/radio-tora/infra/.env.api | cut -d= -f2)

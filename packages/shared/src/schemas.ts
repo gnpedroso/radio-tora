@@ -7,7 +7,7 @@ import { HABBO_NICK_REGEX } from './habbo';
  * ------------------------------------------------------------------ */
 
 /** Strips control characters and repeated spaces. */
-const cleanText = (max: number) =>
+export const cleanText = (max: number) =>
   z
     .string()
     .transform((s) =>
@@ -101,6 +101,22 @@ export const teamMemberSchema = z.object({
   role: z.string(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
+
+/** Upcoming event shown on the site (GET /events). Date and time are Brasília time. */
+export const radioEventSchema = z.object({
+  id: z.number().int(),
+  /** YYYY-MM-DD */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** HH:MM, or null when the time is not set yet */
+  time: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .nullable(),
+  title: z.string(),
+  details: z.string().nullable(),
+});
+export type RadioEvent = z.infer<typeof radioEventSchema>;
+export const radioEventListSchema = z.object({ events: z.array(radioEventSchema) });
 
 export const apiErrorSchema = z.object({ error: z.string() });
 export type ApiError = z.infer<typeof apiErrorSchema>;

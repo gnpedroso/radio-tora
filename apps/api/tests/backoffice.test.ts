@@ -409,3 +409,136 @@ describe('Habbo nick', () => {
     expect((await setNick(admin, 'JoeG')).status).toBe(200);
   });
 });
+
+describe('team management (admin)', () => {
+  const add = (cookie: string | null, nick: string, role: string) =>
+    call('/backoffice/team', cookie, { method: 'POST', body: JSON.stringify({ nick, role }) });
+
+  test('add, edit, reorder and remove; the website sees the changes', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const a = (await (await add(admin, 'joeg', 'Admin do Grupo')).json()) as {
+      member: { id: number; nick: string };
+    };
+    expect(a.member.nick).toBe('JoeG'); // official Habbo spelling
+    const b = (await (await add(admin, 'Apogeu99', 'Chefe')).json()) as {
+      member: { id: number };
+    };
+
+    const edit = await call(`/backoffice/team/${b.member.id}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ nick: 'Apogeu99', role: 'Chefe da Carpintaria' }),
+    });
+    expect(edit.status).toBe(200);
+
+    const order = await call('/backoffice/team/order', admin, {
+      method: 'PUT',
+      body: JSON.stringify({ ids: [b.member.id, a.member.id] }),
+    });
+    expect(order.status).toBe(200);
+
+    const site = (await (await ctx.app.request('/team')).json()) as {
+      members: { nick: string; role: string }[];
+    };
+    expect(site.members.map((m) => m.nick)).toEqual(['Apogeu99', 'JoeG']);
+    expect(site.members[0]?.role).toBe('Chefe da Carpintaria');
+
+    const del = await call(`/backoffice/team/${a.member.id}`, admin, { method: 'DELETE' });
+    expect(del.status).toBe(200);
+    const after = (await (await ctx.app.request('/team')).json()) as { members: unknown[] };
+    expect(after.members).toHaveLength(1);
+  });
+
+  test('refuses unknown Habbo nicks, duplicates and empty roles', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    expect((await add(admin, 'Fantasma', 'Locutor')).status).toBe(400);
+    expect((await add(admin, 'JoeG', 'Locutor')).status).toBe(201);
+    expect((await add(admin, 'joeg', 'Outro')).status).toBe(409);
+    expect((await add(admin, 'Outro', '   ')).status).toBe(400);
+    expect((await add(admin, '<b>x</b>', 'Locutor')).status).toBe(400);
+  });
+
+  test('a reorder must list every member exactly once', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const a = (await (await add(admin, 'JoeG', 'Locutor')).json()) as { member: { id: number } };
+    await add(admin, 'Apogeu99', 'Chefe');
+    const res = await call('/backoffice/team/order', admin, {
+      method: 'PUT',
+      body: JSON.stringify({ ids: [a.member.id, a.member.id] }),
+    });
+    expect(res.status).toBe(409);
+  });
+
+  test('locutores cannot manage the team or events', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const ana = (await login('ana', await invite(admin, 'locutor'))).cookie;
+    expect((await add(ana, 'JoeG', 'Locutor')).status).toBe(403);
+    const ev = await call('/backoffice/events', ana, {
+      method: 'POST',
+      body: JSON.stringify({ date: '2030-01-01', title: 'Festa' }),
+    });
+    expect(ev.status).toBe(403);
+    expect((await call('/backoffice/events', ana)).status).toBe(403);
+  });
+});
+
+describe('events', () => {
+  const create = (cookie: string | null, body: Record<string, unknown>) =>
+    call('/backoffice/events', cookie, { method: 'POST', body: JSON.stringify(body) });
+
+  test('the migration keeps the existing 11/12 event', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const list = (await (await call('/backoffice/events', admin)).json()) as {
+      upcoming: { title: string }[];
+      past: { title: string }[];
+    };
+    const all = [...list.upcoming, ...list.past].map((e) => e.title);
+    expect(all).toContain('Premiação dos rankings');
+  });
+
+  test('add, edit and delete; the website lists only upcoming events, soonest first', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    ctx.db.query('DELETE FROM events').run();
+    const later = (await (
+      await create(admin, { date: '2099-12-31', title: 'Réveillon', details: null })
+    ).json()) as { event: { id: number; time: string | null; details: string | null } };
+    expect(later.event.time).toBeNull();
+    expect(later.event.details).toBeNull();
+    await create(admin, { date: '2099-06-01', time: '20:00', title: 'Festa junina' });
+    await create(admin, { date: '2000-01-01', title: 'Antigo' });
+
+    const site = (await (await ctx.app.request('/events')).json()) as {
+      events: { title: string }[];
+    };
+    expect(site.events.map((e) => e.title)).toEqual(['Festa junina', 'Réveillon']);
+
+    const edit = await call(`/backoffice/events/${later.event.id}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ date: '2099-12-31', time: '23:00', title: 'Virada na carpintaria' }),
+    });
+    expect(((await edit.json()) as { event: { time: string } }).event.time).toBe('23:00');
+
+    expect(
+      (await call(`/backoffice/events/${later.event.id}`, admin, { method: 'DELETE' })).status,
+    ).toBe(200);
+    expect(
+      (await call(`/backoffice/events/${later.event.id}`, admin, { method: 'DELETE' })).status,
+    ).toBe(404);
+  });
+
+  test('validates dates, times and titles', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    expect((await create(admin, { date: '2030-02-30', title: 'Festa' })).status).toBe(400);
+    expect(
+      (await create(admin, { date: '2030-02-10', time: '25:00', title: 'Festa' })).status,
+    ).toBe(400);
+    expect((await create(admin, { date: '2030-02-10', title: ' ' })).status).toBe(400);
+    expect((await create(admin, { date: '2030-02-10', title: 'x'.repeat(61) })).status).toBe(400);
+  });
+});

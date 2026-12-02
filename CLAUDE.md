@@ -38,7 +38,7 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
   slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
 - **Backoffice** (`/backoffice`, team only): login with Discord (OAuth2, scope `identify`),
   server-side sessions in SQLite (HttpOnly cookie). Roles: **admin** (whole site) and
-  **locutor** (letters only). New people join only through a single-use invite link from an admin,
+  **locutor** (letters only). Admins also manage the website's team and upcoming events. New people join only through a single-use invite link from an admin,
   and link their Habbo nick on first access.
   Broadcasting and scheduling stay in AzuraCast, which has its own accounts.
 - **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Screens: `/` (site),
@@ -65,7 +65,8 @@ apps/
         schedule/         # AzuraCast schedule (5-min cache)
         letters/          # letters + discord.ts (webhook)
         auth/             # Discord OAuth, sessions, roles (middleware.ts: requireStaff, requireOwnOrigin)
-        backoffice/       # /backoffice routes (letters for staff, access management for admins)
+        backoffice/       # /backoffice routes (letters for staff; access, team, events for admins)
+        events/           # upcoming events (public GET /events; edited in the backoffice)
         team/  admin/  health/
     tests/                # bun test (app.request, in-memory SQLite)
     Dockerfile
@@ -76,7 +77,6 @@ apps/
       player/             # AudioProvider: a single <audio> for the whole site
       components/         # Window (Habbo window), NowPlayingCard, LetterForm, Blocks, ...
       routes/             # Home (/), PopupPlayer (/player), Backoffice (/backoffice, lazy)
-      content/events.ts   # upcoming events (edit + push to publish)
       lib/                # config, safe storage, time
       styles/theme.css    # color tokens + all styles (A4 theme)
     vercel.json           # security headers (CSP etc.), /player rewrite, install/build commands
@@ -181,9 +181,9 @@ If you touch any of the above, update `docs/security.md` and the tests.
 
 ## Status
 
-**Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events, schedule from
+**Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events and team managed in the backoffice, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
-**Next:** backoffice phase 2 (events and team managed there), then an audit log.
+**Next:** "Programação de hoje" following live DJs, then an audit log.
 **Decided for now:** no daily gift. Next ideas in
 [docs/roadmap.md](docs/roadmap.md).

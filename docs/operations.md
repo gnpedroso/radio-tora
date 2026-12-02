@@ -23,15 +23,15 @@ All server commands run as `tora` (`ssh radio-tora`). Compose commands run from
 
 ## What happens on a change
 
-| You change                                                        | What happens                                                | Your action                                                    |
-| ----------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| Website (`apps/web`)                                              | Vercel builds and publishes on push to `main`               | none                                                           |
-| API, shared code, `infra/*` (compose, Caddyfile, scripts)         | CI runs; if green, job `deploy` runs `deploy.sh` on the VPS | none                                                           |
-| Non-secret config (domain, CORS, station, intervals, AutoDJ name) | Edit `infra/docker-compose.yml`, commit → auto-deploy       | none                                                           |
-| Secrets (`infra/.env.api`, `infra/.env.caddy`)                    | Not in git                                                  | Edit on the VPS, then `docker compose up -d`                   |
-| Schedule, playlists, DJs                                          | Live in AzuraCast                                           | Edit in the AzuraCast panel; the site picks it up within 5 min |
-| Team list on the site                                             | Stored in the API database                                  | `PUT /admin/team` (see [api.md](api.md))                       |
-| Christmas theme                                                   | Vercel env var `VITE_CHRISTMAS`                             | Change in Vercel → redeploy                                    |
+| You change                                                        | What happens                                                | Your action                                                       |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| Website (`apps/web`)                                              | Vercel builds and publishes on push to `main`               | none                                                              |
+| API, shared code, `infra/*` (compose, Caddyfile, scripts)         | CI runs; if green, job `deploy` runs `deploy.sh` on the VPS | none                                                              |
+| Non-secret config (domain, CORS, station, intervals, AutoDJ name) | Edit `infra/docker-compose.yml`, commit → auto-deploy       | none                                                              |
+| Secrets (`infra/.env.api`, `infra/.env.caddy`)                    | Not in git                                                  | Edit on the VPS, then `docker compose up -d`                      |
+| Schedule, playlists, DJs                                          | Live in AzuraCast                                           | Edit in the AzuraCast panel; the site picks it up within 5 min    |
+| Team list and upcoming events on the site                         | Stored in the API database                                  | Backoffice → **Equipe** / **Eventos** (admins); live within 1 min |
+| Christmas theme                                                   | Vercel env var `VITE_CHRISTMAS`                             | Change in Vercel → redeploy                                       |
 
 `docker compose up -d` only recreates containers whose configuration changed. A server reboot
 needs nothing: every container uses `restart: unless-stopped`.
@@ -152,6 +152,13 @@ removed can get it back with **Devolver acesso** or a new invite.
 
 **Acessos** → **Remover acesso** (ends their sessions at once) or **Tornar Admin / Tornar
 Locutor** (applies on their next click). Nobody can change their own access.
+
+### Website team and events
+
+Admins: **Equipe** adds, edits, reorders (↑ ↓) and removes the people shown in the site's
+"Equipe" block (nick checked in Habbo). **Eventos** adds, edits and deletes the events shown in
+"Próximos eventos"; an event disappears from the site the day after its date. Changes show up on
+the site within a minute.
 
 ### Lost admin access
 
