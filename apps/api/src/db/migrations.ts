@@ -130,4 +130,32 @@ export const migrations: { id: number; name: string; sql: string }[] = [
          'Entrega dos prêmios dos rankings da Carpintaria.');
     `,
   },
+  {
+    id: 8,
+    name: 'supporters_and_applications',
+    // Top supporters (Habbo coins; amounts never public) and "Venha trabalhar conosco".
+    sql: `
+      CREATE TABLE supporters (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        nick        TEXT    NOT NULL,
+        coins       INTEGER NOT NULL CHECK (coins >= 0),
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        updated_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      CREATE UNIQUE INDEX idx_supporters_nick ON supporters (nick COLLATE NOCASE);
+      CREATE INDEX idx_supporters_coins ON supporters (coins DESC);
+
+      CREATE TABLE applications (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        nick        TEXT    NOT NULL,
+        message     TEXT    NOT NULL,
+        status      TEXT    NOT NULL DEFAULT 'new' CHECK (status IN ('new','read','archived')),
+        ip_hash     TEXT    NOT NULL,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      CREATE INDEX idx_applications_status ON applications (status, created_at);
+      CREATE INDEX idx_applications_nick ON applications (nick COLLATE NOCASE, created_at);
+      CREATE INDEX idx_applications_ip ON applications (ip_hash, created_at);
+    `,
+  },
 ];

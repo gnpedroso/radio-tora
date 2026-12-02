@@ -8,15 +8,17 @@ the `Retry-After` header.
 
 ## Public
 
-| Method | Route                 | Description                                                                                                                |
-| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/health`             | `{ ok, db, radioOnline }` (503 if the database is unavailable)                                                             |
-| GET    | `/now-playing`        | Current song, presenter and stream URL (`NowPlaying`). Cached 5 s.                                                         |
-| GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect). |
-| GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`        |
-| GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                        |
-| GET    | `/events`             | Upcoming events (today onwards, Brasília): `{ events: [{ id, date, time, title, details }] }`. Cached 60 s.                |
-| POST   | `/letters`            | Send a letter. Body `{ nick, song, message?, website? }` → `201 { ok, id }`                                                |
+| Method | Route                 | Description                                                                                                                                                                                     |
+| ------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`             | `{ ok, db, radioOnline }` (503 if the database is unavailable)                                                                                                                                  |
+| GET    | `/now-playing`        | Current song, presenter and stream URL (`NowPlaying`). Cached 5 s.                                                                                                                              |
+| GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect).                                                                      |
+| GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`                                                                             |
+| GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                                                                                             |
+| GET    | `/events`             | Upcoming events (today onwards, Brasília): `{ events: [{ id, date, time, title, details }] }`. Cached 60 s.                                                                                     |
+| GET    | `/supporters`         | Top 10 supporters: `{ supporters: [{ rank, nick }] }`. Amounts are never public. Cached 60 s.                                                                                                   |
+| POST   | `/applications`       | "Venha trabalhar conosco": `{ nick, message, website? }` → `201 { ok }`. Message 20–1000 chars, no links; one per nick and per connection every 24 h (`429` + `retryAfter`); 5 per IP per hour. |
+| POST   | `/letters`            | Send a letter. Body `{ nick, song, message?, website? }` → `201 { ok, id }`                                                                                                                     |
 
 `website` is a honeypot: humans leave it empty; if filled, the API pretends success and stores
 nothing.
@@ -76,6 +78,13 @@ Session cookie required; `401` without one, `403` when the role does not allow t
 | POST   | `/backoffice/events`                                  | admin          | `{ date: "YYYY-MM-DD", time?: "HH:MM" \| null, title, details? }` → `201 { event }`                        |
 | PATCH  | `/backoffice/events/:id`                              | admin          | Same body → `{ event }`                                                                                    |
 | DELETE | `/backoffice/events/:id`                              | admin          | Delete an event                                                                                            |
+| GET    | `/backoffice/supporters`                              | admin          | `{ supporters: [{ id, nick, coins }] }`, highest first                                                     |
+| POST   | `/backoffice/supporters`                              | admin          | `{ nick, coins }` (Habbo coins, integer ≥ 0) → `201 { supporter }`. Nick checked in Habbo; unique          |
+| PATCH  | `/backoffice/supporters/:id`                          | admin          | `{ nick, coins }` → `{ supporter }`                                                                        |
+| DELETE | `/backoffice/supporters/:id`                          | admin          | Remove a supporter                                                                                         |
+| GET    | `/backoffice/applications?status=new`                 | admin          | `{ applications: [{ id, nick, message, status, createdAt }], counts }`                                     |
+| PATCH  | `/backoffice/applications/:id`                        | admin          | `{ "status": "new" \| "read" \| "archived" }`                                                              |
+| DELETE | `/backoffice/applications/:id`                        | admin          | Delete an application                                                                                      |
 
 Disabling someone ends their sessions at once; role changes apply on their next request.
 

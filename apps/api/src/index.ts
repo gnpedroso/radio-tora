@@ -6,7 +6,10 @@ import { DiscordNotifier } from './modules/letters/discord';
 
 const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
-const { app, nowPlaying, letters, authRepo, discord, shutdown } = createApp({ env, db });
+const { app, nowPlaying, letters, authRepo, applications, discord, shutdown } = createApp({
+  env,
+  db,
+});
 
 nowPlaying.start();
 
@@ -17,6 +20,8 @@ const purge = () => {
   if (removed) logger.info('letters_purged', { removed });
   const sessions = authRepo.purgeExpiredSessions();
   if (sessions) logger.info('sessions_purged', { sessions });
+  const apps = applications.purgeOlderThan(env.LETTER_RETENTION_DAYS * DAY);
+  if (apps) logger.info('applications_purged', { removed: apps });
   const invites = authRepo.purgeOldInvites();
   if (invites) logger.info('invites_purged', { invites });
 };

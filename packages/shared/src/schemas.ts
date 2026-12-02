@@ -118,5 +118,31 @@ export const radioEventSchema = z.object({
 export type RadioEvent = z.infer<typeof radioEventSchema>;
 export const radioEventListSchema = z.object({ events: z.array(radioEventSchema) });
 
+/** Top supporters on the site: only the position and the nick (amounts stay private). */
+export const supporterRankSchema = z.object({ rank: z.number().int(), nick: z.string() });
+export const supporterRankListSchema = z.object({ supporters: z.array(supporterRankSchema) });
+export const TOP_SUPPORTERS = 10;
+
+/** "Venha trabalhar conosco": public application form. */
+export const APPLICATION_LIMITS = { message: 1000, minMessage: 20 } as const;
+/** One application per nick and per connection in this window. */
+export const APPLICATION_COOLDOWN_HOURS = 24;
+export const applicationInputSchema = z.object({
+  nick: habboNickSchema,
+  message: cleanText(APPLICATION_LIMITS.message)
+    .pipe(
+      z
+        .string()
+        .min(
+          APPLICATION_LIMITS.minMessage,
+          `Conta um pouco mais sobre você (mínimo ${APPLICATION_LIMITS.minMessage} caracteres)`,
+        ),
+    )
+    .refine((s) => !URL_LIKE.test(s), 'Links não são permitidos'),
+  /** Honeypot: invisible to humans. */
+  website: z.string().max(200).optional().default(''),
+});
+export type ApplicationInput = z.input<typeof applicationInputSchema>;
+
 export const apiErrorSchema = z.object({ error: z.string() });
 export type ApiError = z.infer<typeof apiErrorSchema>;

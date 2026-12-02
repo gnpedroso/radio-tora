@@ -1,5 +1,11 @@
 import { liveSchedule } from '@radio-tora/shared';
-import { useEvents, useNowPlayingSnapshot, useScheduleToday, useTeam } from '../api/hooks';
+import {
+  useEvents,
+  useNowPlayingSnapshot,
+  useScheduleToday,
+  useSupporters,
+  useTeam,
+} from '../api/hooks';
 import { config } from '../lib/config';
 import { daysUntil, formatEventDate } from '../lib/time';
 import { AutoDjAvatar, HabboAvatar } from './HabboAvatar';
@@ -115,7 +121,16 @@ export function ScheduleToday() {
 export function Team() {
   const { data } = useTeam();
   return (
-    <Window id="equipe" title="EQUIPE" subtitle="Quem faz a rádio acontecer">
+    <Window
+      id="equipe"
+      title="EQUIPE"
+      subtitle="Quem faz a rádio acontecer"
+      aside={
+        <a className="link-trabalhe" href="#trabalhe">
+          Quer fazer parte? Venha trabalhar conosco ↓
+        </a>
+      }
+    >
       <div className="grade-prog">
         {data?.members.map((m) => (
           <div key={m.id} className="slot">
@@ -129,6 +144,34 @@ export function Team() {
           </div>
         ))}
       </div>
+    </Window>
+  );
+}
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/** Top supporters: position, Habbo head and nick (amounts stay private). */
+export function TopSupporters() {
+  const { data, isLoading, isError } = useSupporters();
+  return (
+    <Window id="apoiadores" title="TOP APOIADORES" subtitle="Valeu por manter a rádio no ar!">
+      <ol className="apoio">
+        {isLoading && <li className="dim">Carregando…</li>}
+        {isError && <li className="dim">Não deu pra carregar os apoiadores.</li>}
+        {data?.length === 0 && <li className="dim">Seja o primeiro a apoiar a rádio!</li>}
+        {data?.map((s) => (
+          <li key={s.nick} className={s.rank <= 3 ? 'podio' : ''}>
+            <span className="apoio-pos px">
+              <span aria-hidden="true">{MEDALS[s.rank - 1] ?? `${s.rank}º`}</span>
+              <span className="sr">{s.rank}º lugar</span>
+            </span>
+            <span className="apoio-cabeca">
+              <HabboAvatar nick={s.nick} size="s" headOnly />
+            </span>
+            <b>{s.nick}</b>
+          </li>
+        ))}
+      </ol>
     </Window>
   );
 }

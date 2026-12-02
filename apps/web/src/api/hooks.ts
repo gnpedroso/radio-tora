@@ -1,9 +1,11 @@
 import {
+  type ApplicationInput,
   type LetterInput,
   type NowPlaying,
   nowPlayingSchema,
   radioEventListSchema,
   scheduleTodaySchema,
+  supporterRankListSchema,
   teamMemberSchema,
 } from '@radio-tora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +19,7 @@ export const keys = {
   scheduleToday: ['schedule', 'today'] as const,
   team: ['team'] as const,
   events: ['events'] as const,
+  supporters: ['supporters'] as const,
 };
 
 /**
@@ -88,6 +91,26 @@ export function useSendLetter() {
   return useMutation({
     mutationFn: (input: LetterInput) =>
       api('/letters', z.object({ ok: z.literal(true), id: z.number() }), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }),
+  });
+}
+
+/** Top supporters: position and nick only. */
+export const useSupporters = () =>
+  useQuery({
+    queryKey: keys.supporters,
+    queryFn: async () => (await api('/supporters', supporterRankListSchema)).supporters,
+    staleTime: 5 * 60_000,
+  });
+
+/** "Venha trabalhar conosco" form. */
+export function useApply() {
+  return useMutation({
+    mutationFn: (input: ApplicationInput) =>
+      api('/applications', z.object({ ok: z.literal(true) }), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(input),

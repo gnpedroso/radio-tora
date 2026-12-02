@@ -11,6 +11,9 @@ import { type HabboLookup, habboPublicApi } from './lib/habbo';
 import { logger } from './lib/logger';
 import { RateLimiter, rateLimit } from './lib/rate-limit';
 import { adminRoutes } from './modules/admin/routes';
+import { ApplicationsRepository } from './modules/applications/repository';
+import { applicationsRoutes } from './modules/applications/routes';
+import { ApplicationsService } from './modules/applications/service';
 import { type DiscordOAuth, DiscordOAuthClient } from './modules/auth/discord-oauth';
 import { cookieNames, requireOwnOrigin } from './modules/auth/middleware';
 import { AuthRepository } from './modules/auth/repository';
@@ -29,6 +32,9 @@ import { nowPlayingRoutes } from './modules/now-playing/routes';
 import { NowPlayingService } from './modules/now-playing/service';
 import { scheduleRoutes } from './modules/schedule/routes';
 import { ScheduleService } from './modules/schedule/service';
+import { SupportersRepository } from './modules/supporters/repository';
+import { supportersRoutes } from './modules/supporters/routes';
+import { SupportersService } from './modules/supporters/service';
 import { TeamRepository } from './modules/team/repository';
 import { teamRoutes } from './modules/team/routes';
 import { TeamService } from './modules/team/service';
@@ -93,6 +99,9 @@ export function createApp({
   const eventsRepo = new EventsRepository(db);
   const teamService = new TeamService(team, habbo);
   const eventsService = new EventsService(eventsRepo, env.TIMEZONE);
+  const supportersService = new SupportersService(new SupportersRepository(db), habbo);
+  const applicationsRepo = new ApplicationsRepository(db);
+  const applicationsService = new ApplicationsService(applicationsRepo);
   const secureCookies = env.NODE_ENV === 'production';
   const cookies = cookieNames(secureCookies);
   const np =
@@ -118,6 +127,7 @@ export function createApp({
     lettersDaily: new RateLimiter(24 * 60 * MINUTE, 20),
     admin: new RateLimiter(MINUTE, 30),
     auth: new RateLimiter(10 * MINUTE, 30),
+    applications: new RateLimiter(60 * MINUTE, 5),
     backoffice: new RateLimiter(MINUTE, 120),
   };
 
@@ -169,6 +179,13 @@ export function createApp({
   app.route('/schedule', scheduleRoutes(schedule, env.TIMEZONE));
   app.route('/team', teamRoutes(team));
   app.route('/events', eventsRoutes(eventsRepo, env.TIMEZONE));
+  app.route('/supporters', supportersRoutes(supportersService));
+
+  app.use(
+    '/applications',
+    rateLimit(limiters.applications, ipOf, 'Muitas tentativas. Tenta de novo mais tarde.'),
+  );
+  app.route('/applications', applicationsRoutes({ service: applicationsService, ipHashOf }));
 
   app.use('/letters', rateLimit(limiters.letters, ipOf));
   app.use(
@@ -203,6 +220,8 @@ export function createApp({
       backofficeUrl: env.BACKOFFICE_URL,
       team: teamService,
       events: eventsService,
+      supporters: supportersService,
+      applications: applicationsRepo,
     }),
   );
 
@@ -215,5 +234,14 @@ export function createApp({
     for (const l of Object.values(limiters)) l.stop();
   };
 
-  return { app, nowPlaying: np, letters, authRepo, schedule, discord, shutdown };
+  return {
+    app,
+    nowPlaying: np,
+    letters,
+    authRepo,
+    applications: applicationsRepo,
+    schedule,
+    discord,
+    shutdown,
+  };
 }

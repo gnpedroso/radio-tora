@@ -148,3 +148,45 @@ export const radioEventAdminListSchema = z.object({
   upcoming: z.array(radioEventSchema),
   past: z.array(radioEventSchema),
 });
+
+// ---------------------------------------------------------------- supporters (admin)
+
+/** Support is counted in Habbo coins ("moedas"). */
+export const supporterSchema = z.object({
+  id: z.number().int(),
+  nick: z.string(),
+  coins: z.number().int(),
+});
+export type Supporter = z.infer<typeof supporterSchema>;
+export const supporterListSchema = z.object({ supporters: z.array(supporterSchema) });
+
+/** POST /backoffice/supporters and PATCH /backoffice/supporters/:id */
+export const supporterInputSchema = z.object({
+  nick: habboNickSchema,
+  coins: z.coerce
+    .number()
+    .int('Use um número inteiro de moedas')
+    .min(0, 'O valor não pode ser negativo')
+    .max(100_000_000, 'Valor alto demais'),
+});
+export type SupporterInput = z.input<typeof supporterInputSchema>;
+
+// ---------------------------------------------------------------- applications (admin)
+
+export const applicationStatusSchema = z.enum(['new', 'read', 'archived']);
+export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
+
+export const applicationSchema = z.object({
+  id: z.number().int(),
+  nick: z.string(),
+  message: z.string(),
+  status: applicationStatusSchema,
+  createdAt: z.string(),
+});
+export type Application = z.infer<typeof applicationSchema>;
+
+export const applicationListSchema = z.object({
+  applications: z.array(applicationSchema),
+  counts: z.record(applicationStatusSchema, z.number().int()),
+});
+export const applicationStatusUpdateSchema = z.object({ status: applicationStatusSchema });

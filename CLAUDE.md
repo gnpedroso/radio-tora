@@ -38,7 +38,8 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
   slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
 - **Backoffice** (`/backoffice`, team only): login with Discord (OAuth2, scope `identify`),
   server-side sessions in SQLite (HttpOnly cookie). Roles: **admin** (whole site) and
-  **locutor** (letters only). Admins also manage the website's team and upcoming events. New people join only through a single-use invite link from an admin,
+  **locutor** (letters only). Admins also manage the website's team, upcoming events, top
+  supporters and job applications. New people join only through a single-use invite link from an admin,
   and link their Habbo nick on first access.
   Broadcasting and scheduling stay in AzuraCast, which has its own accounts.
 - **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Screens: `/` (site),
@@ -67,6 +68,8 @@ apps/
         auth/             # Discord OAuth, sessions, roles (middleware.ts: requireStaff, requireOwnOrigin)
         backoffice/       # /backoffice routes (letters for staff; access, team, events for admins)
         events/           # upcoming events (public GET /events; edited in the backoffice)
+        supporters/       # top supporters (public: position + nick only; Habbo coins in the backoffice)
+        applications/     # "Venha trabalhar conosco" (public form; admins read in the backoffice)
         team/  admin/  health/
     tests/                # bun test (app.request, in-memory SQLite)
     Dockerfile
@@ -186,7 +189,8 @@ If you touch any of the above, update `docs/security.md` and the tests.
 
 ## Status
 
-**Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events and team managed in the backoffice, schedule from
+**Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events, team, top supporters and job
+applications managed in the backoffice, autoplay with click fallback, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
 **Next:** an audit log. The AutoDJ avatar is a Habbo lumberjack drawn from `autoDjFigure` in `apps/web/src/lib/config.ts`.

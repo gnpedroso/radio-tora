@@ -556,3 +556,113 @@ describe('housekeeping', () => {
     expect(left?.n).toBe(1);
   });
 });
+
+describe('top supporters', () => {
+  const add = (cookie: string | null, nick: string, coins: number) =>
+    call('/backoffice/supporters', cookie, {
+      method: 'POST',
+      body: JSON.stringify({ nick, coins }),
+    });
+
+  test('the website shows only position and nick, highest support first', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    expect((await add(admin, 'joeg', 150)).status).toBe(201);
+    expect((await add(admin, 'Apogeu99', 900)).status).toBe(201);
+    expect((await add(admin, 'Zero', 0)).status).toBe(201);
+    const res = await ctx.app.request('/supporters');
+    const text = await res.text();
+    const body = JSON.parse(text) as { supporters: { rank: number; nick: string }[] };
+    expect(body.supporters).toEqual([
+      { rank: 1, nick: 'Apogeu99' },
+      { rank: 2, nick: 'JoeG' },
+    ]);
+    expect(text).not.toContain('900');
+    expect(text).not.toContain('coins');
+  });
+
+  test('admins edit and remove; duplicates and bad values are refused', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const created = (await (await add(admin, 'JoeG', 10)).json()) as { supporter: { id: number } };
+    expect((await add(admin, 'joeg', 5)).status).toBe(409);
+    expect((await add(admin, 'Fantasma', 5)).status).toBe(400);
+    expect((await add(admin, 'Ana', -1)).status).toBe(400);
+    expect((await add(admin, 'Ana', 1.5)).status).toBe(400);
+    const edit = await call(`/backoffice/supporters/${created.supporter.id}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ nick: 'JoeG', coins: 500 }),
+    });
+    expect(((await edit.json()) as { supporter: { coins: number } }).supporter.coins).toBe(500);
+    const del = await call(`/backoffice/supporters/${created.supporter.id}`, admin, {
+      method: 'DELETE',
+    });
+    expect(del.status).toBe(200);
+  });
+
+  test('locutores cannot see or change supporters', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const ana = (await login('ana', await invite(admin, 'locutor'))).cookie;
+    expect((await call('/backoffice/supporters', ana)).status).toBe(403);
+    expect((await add(ana, 'JoeG', 10)).status).toBe(403);
+  });
+});
+
+describe('job applications (Venha trabalhar conosco)', () => {
+  const apply = (body: Record<string, unknown>, ip = freshIp()) =>
+    ctx.app.request('/applications', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+      body: JSON.stringify(body),
+    });
+  const text = 'Sou locutor há dois anos e adoro a carpintaria do Habbo.';
+
+  test('anyone applies; admins read, mark and delete', async () => {
+    ctx = start();
+    expect((await apply({ nick: 'Novato', message: text })).status).toBe(201);
+    const admin = (await login('boot')).cookie;
+    const list = (await (await call('/backoffice/applications?status=new', admin)).json()) as {
+      applications: { id: number; nick: string; message: string }[];
+      counts: { new: number };
+    };
+    expect(list.counts.new).toBe(1);
+    expect(list.applications[0]?.message).toBe(text);
+    const id = list.applications[0]?.id;
+    const mark = await call(`/backoffice/applications/${id}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'read' }),
+    });
+    expect(mark.status).toBe(200);
+    expect((await call(`/backoffice/applications/${id}`, admin, { method: 'DELETE' })).status).toBe(
+      200,
+    );
+  });
+
+  test('one application per nick and per connection a day', async () => {
+    ctx = start();
+    const ip = freshIp();
+    expect((await apply({ nick: 'Novato', message: text }, ip)).status).toBe(201);
+    const again = await apply({ nick: 'novato', message: text });
+    expect(again.status).toBe(429);
+    expect((await apply({ nick: 'Outro', message: text }, ip)).status).toBe(429);
+  });
+
+  test('refuses links, short texts, bad nicks; honeypot stores nothing', async () => {
+    ctx = start();
+    expect((await apply({ nick: 'Novato', message: `${text} www.golpe.com` })).status).toBe(400);
+    expect((await apply({ nick: 'Novato', message: 'oi' })).status).toBe(400);
+    expect((await apply({ nick: '<b>', message: text })).status).toBe(400);
+    expect((await apply({ nick: 'Robo', message: text, website: 'x' })).status).toBe(201);
+    const n = ctx.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM applications').get();
+    expect(n?.n).toBe(0);
+  });
+
+  test('only admins read applications', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const ana = (await login('ana', await invite(admin, 'locutor'))).cookie;
+    expect((await call('/backoffice/applications', ana)).status).toBe(403);
+    expect((await call('/backoffice/applications', null)).status).toBe(401);
+  });
+});

@@ -15,20 +15,32 @@ type Status = 'stopped' | 'loading' | 'playing' | 'error';
 
 type AudioState = {
   status: Status;
-  volume: number; // 0–5 (bars)
+  /** 0–10 (each step is 10%). */
+  volume: number;
+  muted: boolean;
   error: string | null;
+  /** The browser blocked autoplay: the first click/tap anywhere starts the radio. */
+  waitingForClick: boolean;
   toggle: () => void;
   setVolume: (v: number) => void;
+  toggleMute: () => void;
 };
 
 const AudioContext = createContext<AudioState | null>(null);
-const VOLUME_KEY = 'radiotora:volume';
+// New key (scale 0–10): everyone starts again at 50%.
+const VOLUME_KEY = 'radiotora:volume10';
+export const VOLUME_STEPS = 10;
+const DEFAULT_VOLUME = 5;
 const isSafeStream = (url: string | null): url is string => !!url && /^https?:\/\//i.test(url);
 
 /**
  * A single <audio> for the whole site. On pause the stream is disconnected
  * (src removed) so no audio keeps downloading; play reconnects to the live
  * stream.
+ *
+ * Autoplay: the radio tries to start as soon as the stream URL is known. Browsers often block
+ * sound before the visitor interacts with the page; then the first click, tap or key press
+ * anywhere starts it (the play button itself keeps working as usual).
  */
 export function AudioProvider({
   nowPlaying,
@@ -41,9 +53,13 @@ export function AudioProvider({
   const [status, setStatus] = useState<Status>('stopped');
   const [error, setError] = useState<string | null>(null);
   const [volume, setVolumeState] = useState(() => {
-    const saved = Number(storage.get(VOLUME_KEY));
-    return Number.isInteger(saved) && saved >= 0 && saved <= 5 ? saved : 3;
+    const raw = storage.get(VOLUME_KEY);
+    const saved = raw === null ? Number.NaN : Number(raw);
+    return Number.isInteger(saved) && saved >= 0 && saved <= VOLUME_STEPS ? saved : DEFAULT_VOLUME;
   });
+  const [muted, setMuted] = useState(false);
+  const [waitingForClick, setWaitingForClick] = useState(false);
+  const autoplayTried = useRef(false);
   const streamUrl = nowPlaying?.streamUrl ?? null;
 
   if (!audioRef.current && typeof Audio !== 'undefined') {
@@ -73,8 +89,9 @@ export function AudioProvider({
   }, []);
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = (volume / 5) ** 2;
-  }, [volume]);
+    // Ears hear loudness roughly logarithmically: a curve makes 50% sound like "half".
+    if (audioRef.current) audioRef.current.volume = muted ? 0 : (volume / VOLUME_STEPS) ** 1.7;
+  }, [volume, muted]);
 
   const stop = useCallback(() => {
     const audio = audioRef.current;
@@ -85,35 +102,76 @@ export function AudioProvider({
     setStatus('stopped');
   }, []);
 
-  const play = useCallback(async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (!isSafeStream(streamUrl)) {
-      setStatus('error');
-      setError('A rádio está fora do ar agora. Volta daqui a pouco!');
-      return;
-    }
-    setError(null);
-    setStatus('loading');
-    audio.src = streamUrl;
-    try {
-      await audio.play();
-    } catch {
-      setStatus('error');
-      setError('O navegador bloqueou o som. Clica em ouvir de novo.');
-    }
-  }, [streamUrl]);
+  const play = useCallback(
+    async (auto = false) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (!isSafeStream(streamUrl)) {
+        setStatus('error');
+        setError('A rádio está fora do ar agora. Volta daqui a pouco!');
+        return;
+      }
+      setError(null);
+      setStatus('loading');
+      audio.src = streamUrl;
+      try {
+        await audio.play();
+        setWaitingForClick(false);
+      } catch (err) {
+        if (auto && err instanceof DOMException && err.name === 'NotAllowedError') {
+          // Autoplay blocked: wait quietly for the first interaction.
+          audio.removeAttribute('src');
+          audio.load();
+          setStatus('stopped');
+          setWaitingForClick(true);
+          return;
+        }
+        setStatus('error');
+        setError('O navegador bloqueou o som. Clica em ouvir de novo.');
+      }
+    },
+    [streamUrl],
+  );
+
+  // Try to start on its own once the stream URL is known.
+  useEffect(() => {
+    if (autoplayTried.current || !isSafeStream(streamUrl)) return;
+    autoplayTried.current = true;
+    void play(true);
+  }, [streamUrl, play]);
+
+  // Blocked: the first click/tap/key anywhere starts it. The play button handles itself.
+  useEffect(() => {
+    if (!waitingForClick) return;
+    const start = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-audio-toggle]')) return;
+      setWaitingForClick(false);
+      void play();
+    };
+    const opts = { once: true, capture: true } as const;
+    document.addEventListener('pointerdown', start, opts);
+    document.addEventListener('keydown', start, opts);
+    return () => {
+      document.removeEventListener('pointerdown', start, opts);
+      document.removeEventListener('keydown', start, opts);
+    };
+  }, [waitingForClick, play]);
 
   const toggle = useCallback(() => {
+    setWaitingForClick(false);
     if (status === 'playing' || status === 'loading') stop();
     else void play();
   }, [status, play, stop]);
 
   const setVolume = useCallback((v: number) => {
-    const clamped = Math.max(0, Math.min(5, Math.round(v)));
+    const clamped = Math.max(0, Math.min(VOLUME_STEPS, Math.round(v)));
     setVolumeState(clamped);
+    setMuted(false);
     storage.set(VOLUME_KEY, String(clamped));
   }, []);
+
+  const toggleMute = useCallback(() => setMuted((m) => !m), []);
 
   // Lock-screen controls / media keys.
   useEffect(() => {
@@ -129,8 +187,8 @@ export function AudioProvider({
   }, [nowPlaying, play, stop]);
 
   const value = useMemo(
-    () => ({ status, volume, error, toggle, setVolume }),
-    [status, volume, error, toggle, setVolume],
+    () => ({ status, volume, muted, error, waitingForClick, toggle, setVolume, toggleMute }),
+    [status, volume, muted, error, waitingForClick, toggle, setVolume, toggleMute],
   );
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 }

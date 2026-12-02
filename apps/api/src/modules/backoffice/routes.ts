@@ -1,8 +1,12 @@
 import {
+  applicationListSchema,
+  applicationStatusSchema,
+  applicationStatusUpdateSchema,
   inviteCreateSchema,
   letterListQuerySchema,
   letterStatusUpdateSchema,
   type RadioEventInput,
+  type SupporterInput,
   staffUpdateSchema,
   type TeamMemberInput,
   teamOrderSchema,
@@ -12,10 +16,12 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { HttpError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
+import type { ApplicationsRepository } from '../applications/repository';
 import { noStore, requireStaff, type StaffEnv } from '../auth/middleware';
 import type { AuthService } from '../auth/service';
 import type { EventsService } from '../events/service';
 import type { LettersRepository } from '../letters/repository';
+import type { SupportersService } from '../supporters/service';
 import type { TeamService } from '../team/service';
 
 const idParam = z.coerce.number().int().positive();
@@ -44,6 +50,8 @@ export function backofficeRoutes(deps: {
   backofficeUrl: string;
   team: TeamService;
   events: EventsService;
+  supporters: SupportersService;
+  applications: ApplicationsRepository;
 }) {
   const anyStaff = requireStaff(deps.auth, deps.sessionCookie, ['admin', 'locutor']);
   const adminOnly = requireStaff(deps.auth, deps.sessionCookie, ['admin']);
@@ -131,6 +139,49 @@ export function backofficeRoutes(deps: {
         const id = idParam.parse(c.req.param('id'));
         deps.events.remove(id);
         logger.info('event_removed', { staffId: c.get('staff').id, eventId: id });
+        return c.json({ ok: true });
+      })
+      // ---------- top supporters (Habbo coins; amounts only here) ----------
+      .get('/supporters', adminOnly, (c) => c.json({ supporters: deps.supporters.list() }))
+      .post('/supporters', adminOnly, async (c) => {
+        const supporter = await deps.supporters.add((await jsonBody(c)) as SupporterInput);
+        logger.info('supporter_added', { staffId: c.get('staff').id, supporterId: supporter.id });
+        return c.json({ supporter }, 201);
+      })
+      .patch('/supporters/:id', adminOnly, async (c) => {
+        const id = idParam.parse(c.req.param('id'));
+        const supporter = await deps.supporters.update(id, (await jsonBody(c)) as SupporterInput);
+        logger.info('supporter_updated', { staffId: c.get('staff').id, supporterId: id });
+        return c.json({ supporter });
+      })
+      .delete('/supporters/:id', adminOnly, (c) => {
+        const id = idParam.parse(c.req.param('id'));
+        deps.supporters.remove(id);
+        logger.info('supporter_removed', { staffId: c.get('staff').id, supporterId: id });
+        return c.json({ ok: true });
+      })
+      // ---------- "Venha trabalhar conosco" ----------
+      .get('/applications', adminOnly, (c) => {
+        const status = applicationStatusSchema.optional().parse(c.req.query('status') || undefined);
+        return c.json(
+          applicationListSchema.parse({
+            applications: deps.applications.list(status, 100),
+            counts: deps.applications.countsByStatus(),
+          }),
+        );
+      })
+      .patch('/applications/:id', adminOnly, async (c) => {
+        const id = idParam.parse(c.req.param('id'));
+        const { status } = applicationStatusUpdateSchema.parse(await jsonBody(c));
+        if (!deps.applications.setStatus(id, status)) {
+          throw new HttpError(404, 'Candidatura não encontrada');
+        }
+        return c.json({ ok: true });
+      })
+      .delete('/applications/:id', adminOnly, (c) => {
+        const id = idParam.parse(c.req.param('id'));
+        if (!deps.applications.remove(id)) throw new HttpError(404, 'Candidatura não encontrada');
+        logger.info('application_removed', { staffId: c.get('staff').id, applicationId: id });
         return c.json({ ok: true });
       })
   );

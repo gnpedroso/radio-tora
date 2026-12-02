@@ -427,25 +427,78 @@ body:not(.sem-natal) .avatar::before {
   flex-wrap: wrap;
   margin-top: 4px;
 }
+/* Volume: label on top; speaker (mute), −, ten bars, + and the percentage. */
 .vol {
   border: 0;
   margin: 0;
   padding: 0;
-  min-width: 0;
   display: flex;
-  gap: 3px;
-  align-items: flex-end;
-  height: 24px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
-.vol button {
-  width: 10px;
+.vol-rotulo {
+  padding: 0;
+}
+.vol-rotulo {
+  font-size: 11px;
+  color: var(--cinza);
+  letter-spacing: 1px;
+}
+.vol-linha {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vol-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #000;
+  background: #3a3a3a;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+}
+.vol-btn:hover:not(:disabled) {
+  background: #4a4a4a;
+}
+.vol-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vol-som[aria-pressed="true"] {
+  background: var(--vermelho);
+}
+.vol-barras {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 26px;
+}
+.vol-barras button {
+  width: 6px;
   border: 0;
   padding: 0;
   background: #444;
   cursor: pointer;
 }
-.vol button.on {
+.vol-barras button.on {
   background: var(--verde-claro);
+}
+.vol-pct {
+  min-width: 36px;
+  font-size: 13px;
+  color: #fff;
+}
+.dica-play {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ouro);
 }
 .ouvintes {
   font-size: 13px;
@@ -468,7 +521,8 @@ form.cartinha label {
   font-size: 13px;
   color: #cfcfcf;
 }
-form.cartinha input {
+form.cartinha input,
+form.cartinha textarea {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -481,6 +535,78 @@ form.cartinha input {
 }
 .opcional {
   color: #8a8a8a;
+}
+form.cartinha textarea {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.4;
+}
+form.trabalhe {
+  max-width: 720px;
+}
+.trabalhe .btn {
+  align-self: flex-start;
+}
+.link-trabalhe {
+  font-size: 12px;
+  color: var(--ouro);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.link-trabalhe:hover {
+  text-decoration: underline;
+}
+
+/* ---------- top supporters ---------- */
+.apoio {
+  list-style: none;
+  margin: 0;
+  padding: 6px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.apoio li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--linha);
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.apoio li.podio {
+  background: #33301f;
+}
+.apoio b {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 15px;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apoio-pos {
+  width: 28px;
+  text-align: center;
+  color: var(--ouro);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+/* Habbo head (small image, real size) in a green square. */
+.apoio-cabeca {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--verde);
+  overflow: hidden;
+}
+.apoio-cabeca img {
+  max-width: none;
+  image-rendering: pixelated;
 }
 .hp {
   position: absolute;
@@ -895,6 +1021,11 @@ body.sem-natal .topo {
 .bo-musica {
   color: var(--ouro);
   font-size: 14px;
+}
+.bo-candidatura {
+  color: var(--texto-suave);
+  white-space: pre-line;
+  line-height: 1.45;
 }
 .bo-recado {
   color: var(--texto-suave);

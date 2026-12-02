@@ -1,4 +1,6 @@
 import {
+  type ApplicationStatus,
+  applicationListSchema,
   inviteCreatedSchema,
   inviteListSchema,
   type LetterStatus,
@@ -9,8 +11,11 @@ import {
   radioEventSchema,
   type StaffRole,
   type StaffUpdate,
+  type SupporterInput,
   staffListSchema,
   staffMemberSchema,
+  supporterListSchema,
+  supporterSchema,
   type TeamMemberInput,
   teamListSchema,
   teamMemberSchema,
@@ -42,6 +47,8 @@ export const boKeys = {
   invites: ['bo', 'invites'] as const,
   team: ['bo', 'team'] as const,
   events: ['bo', 'events'] as const,
+  supporters: ['bo', 'supporters'] as const,
+  applications: (status: ApplicationStatus) => ['bo', 'applications', status] as const,
 };
 
 export const loginUrl = `${config.apiUrl}/auth/discord/login`;
@@ -284,6 +291,89 @@ export function useEventChange() {
     }),
     remove: useMutation({
       mutationFn: (id: number) => staffApi(`/backoffice/events/${id}`, ok, { method: 'DELETE' }),
+      ...done,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- supporters (admin)
+
+export function useSupportersAdmin() {
+  const on401 = useOn401();
+  return useQuery({
+    queryKey: boKeys.supporters,
+    queryFn: async () => {
+      try {
+        return (await staffApi('/backoffice/supporters', supporterListSchema)).supporters;
+      } catch (err) {
+        on401(err);
+        throw err;
+      }
+    },
+  });
+}
+
+export function useSupporterChange() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  const one = z.object({ supporter: supporterSchema });
+  const done = {
+    onError: on401,
+    onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.supporters }),
+  };
+  return {
+    add: useMutation({
+      mutationFn: (input: SupporterInput) =>
+        staffApi('/backoffice/supporters', one, jsonInit('POST', input)),
+      ...done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: number; input: SupporterInput }) =>
+        staffApi(`/backoffice/supporters/${id}`, one, jsonInit('PATCH', input)),
+      ...done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) =>
+        staffApi(`/backoffice/supporters/${id}`, ok, { method: 'DELETE' }),
+      ...done,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- applications (admin)
+
+export function useApplications(status: ApplicationStatus) {
+  const on401 = useOn401();
+  return useQuery({
+    queryKey: boKeys.applications(status),
+    queryFn: async () => {
+      try {
+        return await staffApi(`/backoffice/applications?status=${status}`, applicationListSchema);
+      } catch (err) {
+        on401(err);
+        throw err;
+      }
+    },
+    refetchInterval: 60_000,
+  });
+}
+
+export function useApplicationChange() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  const done = {
+    onError: on401,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bo', 'applications'] }),
+  };
+  return {
+    setStatus: useMutation({
+      mutationFn: ({ id, status }: { id: number; status: ApplicationStatus }) =>
+        staffApi(`/backoffice/applications/${id}`, ok, jsonInit('PATCH', { status })),
+      ...done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) =>
+        staffApi(`/backoffice/applications/${id}`, ok, { method: 'DELETE' }),
       ...done,
     }),
   };

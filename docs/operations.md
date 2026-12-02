@@ -166,6 +166,15 @@ The AutoDJ is drawn from an outfit recipe, not an account. Dress a character in 
 then copy its `figureString` (`curl -s "https://www.habbo.com.br/api/public/users?name=<nick>"`,
 encode `:` as `%3A`) into `autoDjFigure` in `apps/web/src/lib/config.ts` and push.
 
+### Top supporters and job applications
+
+**Apoiadores** (admins): register each person's total support in Habbo coins (nick checked in
+Habbo). When someone supports again, **Editar** and update the total. The site shows only the
+top 10 by position and nick; amounts stay in the backoffice; people with 0 coins are hidden.
+
+**Candidaturas** (admins): applications sent through "Venha trabalhar conosco". Mark as **Lida**
+or **Arquivar**, or delete. They are deleted automatically after 90 days.
+
 ### Lost admin access
 
 Ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` (`infra/.env.api`) are always admins. Add the owner's Discord
@@ -229,8 +238,10 @@ The VPS (Hostinger KVM 1: 1 vCPU, 4 GB RAM, 50 GB NVMe, 4 TB transfer/month) has
 Going over the transfer allowance is not billed: the link is slowed down. So the goal is to stay
 well inside the limits.
 
-**Transfer.** Audio is almost all of it: each listener at 128 kbps uses ~58 MB/hour. 4 TB covers
-about 95 listeners connected 24/7 for a whole month; 50 at all times would use ~2.1 TB. Keep a
+**Transfer.** Audio is almost all of it. Per listener: 128 kbps ≈ 58 MB/hour, 192 kbps ≈
+86 MB/hour. 4 TB covers about 95 listeners connected 24/7 for a month at 128 kbps (about 63 at
+192 kbps); 50 at all times would use ~2.1 TB (128) or ~3.2 TB (192). The station started at
+192 kbps; 128 kbps is recommended (Broadcasting → Mount Points → mount → AutoDJ → bitrate). Keep a
 listener cap in AzuraCast (station → **Profile** → **Edit Profile** → **Broadcasting** →
 **Maximum Listeners**: `80`; save and restart broadcasting)
 and check usage in the Hostinger panel (VPS → **Overview** → bandwidth).

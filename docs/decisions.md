@@ -207,3 +207,14 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
   image's own healthcheck before any deploy.
 - **Why:** the VPS has a fixed price and a 4 TB transfer allowance (throttled, not billed, when
   exceeded); the real risk is running out of memory, disk or transfer, not an extra bill.
+
+### D29. Top supporters, job applications, autoplay
+
+- **Top supporters:** amounts in Habbo coins, entered by admins. The site shows only position
+  and nick (amounts are personal; nobody is ranked by money in public).
+- **Job applications:** public form (nick + text) with the same anti-abuse family as letters
+  (cooldown per nick and connection, honeypot, no links, size limits, retention); only admins
+  read them.
+- **Autoplay:** the radio tries to start on its own; browsers often block sound before any
+  interaction, so the first click/tap/key anywhere starts it (with a short hint). Volume starts
+  at 50% with a labelled control (speaker/mute, −, bars, +, percentage).
