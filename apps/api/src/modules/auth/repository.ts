@@ -6,6 +6,7 @@ type StaffRow = {
   discord_id: string;
   name: string;
   avatar_hash: string | null;
+  habbo_nick: string | null;
   role: StaffRole | null;
   status: StaffStatus;
   created_at: string;
@@ -27,6 +28,7 @@ const toStaff = (r: StaffRow): StaffRecord => ({
   discordId: r.discord_id,
   name: r.name,
   avatarUrl: discordAvatarUrl(r.discord_id, r.avatar_hash),
+  habboNick: r.habbo_nick,
   // Rows always have a role now (access requests without one no longer exist).
   role: r.role ?? 'locutor',
   status: r.status,
@@ -34,7 +36,8 @@ const toStaff = (r: StaffRow): StaffRecord => ({
   lastLoginAt: r.last_login_at,
 });
 
-const COLUMNS = 'id, discord_id, name, avatar_hash, role, status, created_at, last_login_at';
+const COLUMNS =
+  'id, discord_id, name, avatar_hash, habbo_nick, role, status, created_at, last_login_at';
 const nowIso = () => new Date().toISOString();
 
 export class AuthRepository {
@@ -81,6 +84,20 @@ export class AuthRepository {
       .run({ id, name, avatarHash });
   }
 
+  /** Team member already using this Habbo nick (any case), if any. */
+  findByHabboNick(nick: string): StaffRecord | null {
+    const row = this.db
+      .query<StaffRow, { nick: string }>(
+        `SELECT ${COLUMNS} FROM staff WHERE habbo_nick = $nick COLLATE NOCASE`,
+      )
+      .get({ nick });
+    return row ? toStaff(row) : null;
+  }
+
+  setHabboNick(id: number, nick: string): void {
+    this.db.query('UPDATE staff SET habbo_nick = $nick WHERE id = $id').run({ id, nick });
+  }
+
   touchLogin(id: number): void {
     this.db
       .query('UPDATE staff SET last_login_at = $now WHERE id = $id')
@@ -118,7 +135,7 @@ export class AuthRepository {
   findSessionStaff(tokenHash: string): StaffRecord | null {
     const row = this.db
       .query<StaffRow, { tokenHash: string; now: string }>(
-        `SELECT s.id, s.discord_id, s.name, s.avatar_hash, s.role, s.status, s.created_at, s.last_login_at
+        `SELECT s.id, s.discord_id, s.name, s.avatar_hash, s.habbo_nick, s.role, s.status, s.created_at, s.last_login_at
          FROM sessions x JOIN staff s ON s.id = x.staff_id
          WHERE x.token_hash = $tokenHash AND x.expires_at > $now AND s.status = 'active'`,
       )

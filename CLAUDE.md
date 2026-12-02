@@ -38,7 +38,8 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
   slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
 - **Backoffice** (`/backoffice`, team only): login with Discord (OAuth2, scope `identify`),
   server-side sessions in SQLite (HttpOnly cookie). Roles: **admin** (whole site) and
-  **locutor** (letters only). New people join only through a single-use invite link from an admin.
+  **locutor** (letters only). New people join only through a single-use invite link from an admin,
+  and link their Habbo nick on first access.
   Broadcasting and scheduling stay in AzuraCast, which has its own accounts.
 - **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Screens: `/` (site),
   `/player` (pop-up to keep open next to the Habbo client) and `/backoffice` (lazy-loaded chunk).
@@ -58,7 +59,7 @@ apps/
       app.ts              # builds the Hono app: security middleware + routes (testable)
       env.ts              # environment validation (fails fast)
       db/                 # client.ts (SQLite + migrations), migrations.ts, seed.ts, seed-data.ts
-      lib/                # azuracast (safe fetch), auth, rate-limit, client-ip, crypto, errors, logger, time
+      lib/                # azuracast (safe fetch), habbo (nick lookup), auth, rate-limit, client-ip, crypto, errors, logger, time
       modules/<resource>/ # repository.ts (SQL) → service.ts (rules) → routes.ts (HTTP)
         now-playing/      # cache + SSE
         schedule/         # AzuraCast schedule (5-min cache)

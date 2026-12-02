@@ -7,6 +7,7 @@ import { requireAdmin } from './lib/auth';
 import { getClientIp } from './lib/client-ip';
 import { hashIp } from './lib/crypto';
 import { onError } from './lib/errors';
+import { type HabboLookup, habboPublicApi } from './lib/habbo';
 import { logger } from './lib/logger';
 import { RateLimiter, rateLimit } from './lib/rate-limit';
 import { adminRoutes } from './modules/admin/routes';
@@ -38,6 +39,8 @@ export type AppDeps = {
   notifier?: LetterNotifier;
   /** Tests inject a fake Discord; production builds the real client from the env. */
   discordOAuth?: DiscordOAuth;
+  /** Tests inject a fake Habbo lookup; production uses Habbo's public API. */
+  habboLookup?: HabboLookup;
 };
 
 /** Builds the application. Kept apart from the server so tests can use it. */
@@ -48,6 +51,7 @@ export function createApp({
   schedule: scheduleOverride,
   notifier,
   discordOAuth,
+  habboLookup,
 }: AppDeps) {
   const schedule =
     scheduleOverride ??
@@ -64,10 +68,14 @@ export function createApp({
     (env.DISCORD_WEBHOOK_URL ? new DiscordNotifier(env.DISCORD_WEBHOOK_URL) : undefined);
   const lettersService = new LettersService(letters, discord);
   const authRepo = new AuthRepository(db);
-  const auth = new AuthService(authRepo, {
-    bootstrapAdminIds: env.BOOTSTRAP_ADMIN_DISCORD_IDS,
-    sessionDays: env.SESSION_DAYS,
-  });
+  const auth = new AuthService(
+    authRepo,
+    {
+      bootstrapAdminIds: env.BOOTSTRAP_ADMIN_DISCORD_IDS,
+      sessionDays: env.SESSION_DAYS,
+    },
+    habboLookup ?? habboPublicApi(env.HABBO_HOTEL),
+  );
   const oauth =
     discordOAuth ??
     (env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET

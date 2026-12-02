@@ -7,6 +7,7 @@ import {
   type StaffUpdate,
 } from '@radio-tora/shared';
 import { HttpError } from '../../lib/errors';
+import type { HabboLookup } from '../../lib/habbo';
 import { logger } from '../../lib/logger';
 import type { DiscordProfile } from './discord-oauth';
 import type { AuthRepository, StaffRecord } from './repository';
@@ -33,7 +34,30 @@ export class AuthService {
   constructor(
     private readonly repo: AuthRepository,
     private readonly cfg: { bootstrapAdminIds: string[]; sessionDays: number },
+    private readonly habbo: HabboLookup,
   ) {}
+
+  /**
+   * Links the logged-in person's Habbo nick (first access, or a change later).
+   * The nick must exist in Habbo (official spelling is kept) and belong to nobody else on the
+   * team. If Habbo cannot be reached, the nick is accepted as typed.
+   */
+  async setHabboNick(actor: StaffRecord, typed: string): Promise<StaffMember> {
+    const found = await this.habbo(typed);
+    if (found.status === 'not-found') {
+      throw new HttpError(400, 'Não achamos esse nick no Habbo. Confere a grafia.');
+    }
+    const nick = found.status === 'found' ? found.name : typed;
+    const owner = this.repo.findByHabboNick(nick);
+    if (owner && owner.id !== actor.id) {
+      throw new HttpError(409, 'Esse nick já está ligado a outra pessoa da equipe.');
+    }
+    this.repo.setHabboNick(actor.id, nick);
+    logger.info('staff_habbo_linked', { staffId: actor.id, checked: found.status === 'found' });
+    const updated = this.repo.findById(actor.id);
+    if (!updated) throw new HttpError(404, 'Pessoa não encontrada');
+    return toPublic(updated);
+  }
 
   /**
    * Called after Discord confirms who the person is.

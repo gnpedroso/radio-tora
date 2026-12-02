@@ -6,10 +6,13 @@ import { config } from '../lib/config';
 export function HabboAvatar({
   nick,
   size = 'l',
+  headOnly = false,
   className,
 }: {
   nick: string;
   size?: 's' | 'm' | 'l';
+  /** Only the head (small square pictures, e.g. the backoffice). */
+  headOnly?: boolean;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -19,7 +22,7 @@ export function HabboAvatar({
   return (
     <img
       className={`pixel ${className ?? ''}`}
-      src={habboAvatarUrl(nick, { hotel: config.hotel, size })}
+      src={habboAvatarUrl(nick, { hotel: config.hotel, size, headOnly })}
       alt={`Avatar de ${nick}`}
       loading="lazy"
       referrerPolicy="no-referrer"

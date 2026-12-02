@@ -6,7 +6,7 @@ export const ADMIN = 'a'.repeat(64);
 
 export function setup(
   overrides: Record<string, string> = {},
-  deps: Pick<AppDeps, 'notifier' | 'schedule' | 'discordOAuth'> = {},
+  deps: Pick<AppDeps, 'notifier' | 'schedule' | 'discordOAuth' | 'habboLookup'> = {},
 ) {
   const env = loadEnv({
     NODE_ENV: 'test',
@@ -18,7 +18,9 @@ export function setup(
     ...overrides,
   });
   const db = openDatabase(':memory:');
-  const ctx = createApp({ env, db, ...deps });
+  // Tests never call Habbo for real: by default every nick "exists" as typed.
+  const habboLookup: AppDeps['habboLookup'] = async (name) => ({ status: 'found', name });
+  const ctx = createApp({ env, db, habboLookup, ...deps });
   return { ...ctx, db, env };
 }
 

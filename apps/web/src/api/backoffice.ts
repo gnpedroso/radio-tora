@@ -176,3 +176,18 @@ export function useRevokeInvite() {
     onSuccess: () => qc.invalidateQueries({ queryKey: boKeys.invites }),
   });
 }
+
+/** Links (or changes) the logged-in person's Habbo nick. */
+export function useSetHabboNick() {
+  const qc = useQueryClient();
+  const on401 = useOn401();
+  return useMutation({
+    mutationFn: (habboNick: string) =>
+      staffApi('/auth/me/habbo', meSchema, jsonInit('PUT', { habboNick })),
+    onError: on401,
+    onSuccess: ({ user }) => {
+      qc.setQueryData(boKeys.me, user);
+      qc.invalidateQueries({ queryKey: boKeys.staff });
+    },
+  });
+}

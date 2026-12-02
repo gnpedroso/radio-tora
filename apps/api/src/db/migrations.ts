@@ -100,4 +100,14 @@ export const migrations: { id: number; name: string; sql: string }[] = [
       CREATE INDEX idx_invites_open ON invites (used_at, revoked_at, expires_at);
     `,
   },
+  {
+    id: 6,
+    name: 'staff_habbo_nick',
+    // Each team member links their Habbo nick; one nick per account (case-insensitive).
+    sql: `
+      ALTER TABLE staff ADD COLUMN habbo_nick TEXT;
+      CREATE UNIQUE INDEX idx_staff_habbo ON staff (habbo_nick COLLATE NOCASE)
+        WHERE habbo_nick IS NOT NULL;
+    `,
+  },
 ];

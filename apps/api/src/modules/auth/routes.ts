@@ -1,4 +1,4 @@
-import { INVITE_TOKEN_REGEX, meSchema } from '@radio-tora/shared';
+import { habboNickUpdateSchema, INVITE_TOKEN_REGEX, meSchema } from '@radio-tora/shared';
 import { type Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
@@ -99,6 +99,17 @@ export function authRoutes(deps: Deps) {
     .get('/me', requireStaff(deps.auth, names.session), (c) =>
       c.json(meSchema.parse({ user: toPublic(c.get('staff')) })),
     )
+    .put('/me/habbo', requireStaff(deps.auth, names.session), async (c) => {
+      if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) {
+        throw new HttpError(400, 'Envie JSON');
+      }
+      const raw = await c.req.json().catch(() => {
+        throw new HttpError(400, 'JSON inválido');
+      });
+      const { habboNick } = habboNickUpdateSchema.parse(raw);
+      const user = await deps.auth.setHabboNick(c.get('staff'), habboNick);
+      return c.json(meSchema.parse({ user }));
+    })
     .post('/logout', (c) => {
       const token = getCookie(c, names.session);
       if (token) deps.auth.logout(token);

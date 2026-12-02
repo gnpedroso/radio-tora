@@ -142,8 +142,8 @@ management (and later events and team). **Locutor**: letters only.
 1. Admin: **Acessos** → **Convidar Locutor** (or **Convidar Admin**) → **Copiar**. The link is
    shown only once; it works once, for 24 hours.
 2. Send the link to the person (Discord, WhatsApp…).
-3. They open it → **Aceitar com Discord**. From then on they just go to `/backoffice` and log in
-   with Discord.
+3. They open it → **Aceitar com Discord** → type their **Habbo nick** (checked in Habbo). From
+   then on they just go to `/backoffice` and log in with Discord. **Meu nick** changes it.
 
 A link that was not used yet can be cancelled in **Convites abertos**. Someone whose access was
 removed can get it back with **Devolver acesso** or a new invite.

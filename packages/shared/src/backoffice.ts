@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { letterSchema, letterStatusSchema } from './schemas';
+import { habboNickSchema, letterSchema, letterStatusSchema } from './schemas';
 
 /**
  * Backoffice contracts (team area at /backoffice).
@@ -19,6 +19,8 @@ export const staffMemberSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
+  /** Habbo nick linked to this Discord account (asked on first access). */
+  habboNick: z.string().nullable(),
   role: staffRoleSchema,
   status: staffStatusSchema,
   createdAt: z.string(),
@@ -81,3 +83,6 @@ export const inviteListSchema = z.object({ invites: z.array(inviteSchema) });
 
 /** Invite tokens: 32 random bytes in base64url. */
 export const INVITE_TOKEN_REGEX = /^[A-Za-z0-9_-]{43}$/;
+
+/** PUT /auth/me/habbo — link (or change) your own Habbo nick. */
+export const habboNickUpdateSchema = z.object({ habboNick: habboNickSchema });

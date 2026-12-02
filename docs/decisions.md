@@ -169,3 +169,13 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
   emergencies.
 - **Phases:** 1) login, letters and access management (done); 2) events and team managed in the
   backoffice (they move from `apps/web/src/content/` and the seed to the database); 3) audit log.
+
+### D25. Habbo nick linked to each Discord account
+
+- **Decision:** on first access every team member links their Habbo nick. The API checks that
+  the nick exists in Habbo's public API and keeps the official spelling; one nick per member.
+  If Habbo is unreachable, the nick is accepted as typed (a Habbo outage must not lock the team
+  out).
+- **Considered:** proving ownership with a code in the Habbo motto.
+- **Why:** only a few invited people use the backoffice, so trust is enough; the link prepares
+  backoffice phase 2 (team page and live presenter tied to real accounts).

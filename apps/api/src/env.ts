@@ -1,3 +1,4 @@
+import { HABBO_HOTELS } from '@radio-tora/shared';
 import { z } from 'zod';
 
 const INTERNAL_HOSTS = new Set(['azuracast', 'host.docker.internal', 'localhost', '127.0.0.1']);
@@ -107,6 +108,8 @@ const schema = z
       )
       .pipe(z.array(z.string().regex(/^\d{5,25}$/, 'Discord user ids are numbers'))),
     SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(14),
+    /** Hotel used to check team members' Habbo nicks (habbo.<hotel>). */
+    HABBO_HOTEL: z.enum(HABBO_HOTELS).default('com.br'),
     /** Development only: /auth/dev/login?as=admin|locutor|pending without Discord. */
     AUTH_DEV_LOGIN: bool,
   })

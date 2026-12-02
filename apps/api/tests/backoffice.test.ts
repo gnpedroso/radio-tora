@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { loadEnv } from '../src/env';
+import type { HabboLookup } from '../src/lib/habbo';
 import type { DiscordOAuth, DiscordProfile } from '../src/modules/auth/discord-oauth';
 import { AuthRepository } from '../src/modules/auth/repository';
 import { MAX_OPEN_INVITES } from '../src/modules/auth/service';
@@ -26,13 +27,20 @@ const fakeDiscord: DiscordOAuth = {
 let ctx: ReturnType<typeof setup>;
 afterEach(() => ctx?.shutdown());
 
+/** Fake Habbo: "Fantasma" does not exist, "Offline" cannot be checked, "joeg" is "JoeG". */
+const fakeHabbo: HabboLookup = async (nick) => {
+  if (nick === 'Fantasma') return { status: 'not-found' };
+  if (nick === 'Offline') return { status: 'unknown' };
+  return { status: 'found', name: nick.toLowerCase() === 'joeg' ? 'JoeG' : nick };
+};
+
 const start = () =>
   setup(
     {
       BOOTSTRAP_ADMIN_DISCORD_IDS: BOOT_ID,
       BACKOFFICE_URL: `${ORIGIN}/backoffice`,
     },
-    { discordOAuth: fakeDiscord },
+    { discordOAuth: fakeDiscord, habboLookup: fakeHabbo },
   );
 
 /** Runs the whole Discord login and returns the session cookie ("name=value") or null. */
@@ -340,5 +348,57 @@ describe('/backoffice access', () => {
       body: JSON.stringify({ role: 'locutor' }),
     });
     expect((await call('/backoffice/staff', ana)).status).toBe(403);
+  });
+});
+
+describe('Habbo nick', () => {
+  const setNick = (cookie: string | null, habboNick: string) =>
+    call('/auth/me/habbo', cookie, { method: 'PUT', body: JSON.stringify({ habboNick }) });
+
+  test("starts empty and keeps Habbo's official spelling", async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const me = (await (await call('/auth/me', admin)).json()) as { user: { habboNick: unknown } };
+    expect(me.user.habboNick).toBeNull();
+    const res = await setNick(admin, 'joeg');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { user: { habboNick: string } };
+    expect(body.user.habboNick).toBe('JoeG');
+  });
+
+  test('requires a session and our Origin', async () => {
+    ctx = start();
+    expect((await setNick(null, 'JoeG')).status).toBe(401);
+    const admin = (await login('boot')).cookie;
+    const forged = await call('/auth/me/habbo', admin, {
+      method: 'PUT',
+      body: JSON.stringify({ habboNick: 'JoeG' }),
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(forged.status).toBe(403);
+  });
+
+  test('refuses invalid and non-existent nicks', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    expect((await setNick(admin, '<script>')).status).toBe(400);
+    expect((await setNick(admin, 'Fantasma')).status).toBe(400);
+  });
+
+  test('accepts the nick as typed when Habbo cannot be reached', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const res = await setNick(admin, 'Offline');
+    expect(res.status).toBe(200);
+  });
+
+  test('one nick per team member (any case)', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    const ana = (await login('ana', await invite(admin, 'locutor'))).cookie;
+    expect((await setNick(admin, 'JoeG')).status).toBe(200);
+    expect((await setNick(ana, 'joeg')).status).toBe(409);
+    // Saving your own nick again is fine.
+    expect((await setNick(admin, 'JoeG')).status).toBe(200);
   });
 });

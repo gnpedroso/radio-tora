@@ -11,7 +11,7 @@ listed here, update this file, [CLAUDE.md](../CLAUDE.md) and the tests.
 | Request floods                                | 600 req/min per IP (high on purpose: Brazilian CGNAT puts many homes behind one IP); SSE connection caps (20 per IP, 500 total; above that clients fall back to 15 s polling)                                                                                                                                                                                 | `app.ts`, `modules/now-playing/routes.ts`                                           |
 | XSS through nick/message                      | Nick limited to an allow-list of characters; control and invisible characters stripped; React escapes output; `dangerouslySetInnerHTML` banned by the linter; CSP `script-src 'self'`                                                                                                                                                                         | `packages/shared`, `biome.json`, `apps/web/vercel.json`                             |
 | SQL injection                                 | Every query uses named parameters; no string concatenation                                                                                                                                                                                                                                                                                                    | `modules/*/repository.ts`                                                           |
-| SSRF                                          | The API only calls the AzuraCast base URL from its configuration, never a user-supplied URL; no redirects followed; 5 s timeout; responses capped at 512 KB                                                                                                                                                                                                   | `lib/azuracast.ts`                                                                  |
+| SSRF                                          | The API only calls fixed hosts from its configuration (AzuraCast, Discord, `www.habbo.<HABBO_HOTEL>`), never a user-supplied URL; user input (a Habbo nick) only goes URL-encoded into a query parameter; no redirects followed; timeouts; response size caps                                                                                                 | `lib/azuracast.ts`, `lib/habbo.ts`, `modules/auth/discord-oauth.ts`                 |
 | Malicious/unexpected AzuraCast data           | Responses validated with Zod; any non-http(s) URL (e.g. `javascript:`) is dropped                                                                                                                                                                                                                                                                             | `lib/azuracast.ts`, `modules/now-playing/azuracast.ts`                              |
 | Secret leaks                                  | Secrets only in `.env` files (git-ignored, `chmod 600`); the API refuses weak or example secrets; nothing sensitive in `VITE_*`; no production sourcemaps; non-secret config kept separately in the compose file                                                                                                                                              | `env.ts`, `.gitignore`, `vite.config.ts`, `infra/docker-compose.yml`                |
 | Admin abuse (terminal token)                  | 64-char token, constant-time comparison, rate limit, failed attempts logged; optional IP allow-list in Caddy                                                                                                                                                                                                                                                  | `lib/auth.ts`, `infra/caddy/Caddyfile`                                              |
@@ -43,8 +43,8 @@ listed here, update this file, [CLAUDE.md](../CLAUDE.md) and the tests.
   rate limits. Logs contain neither IPs nor letter contents.
 - **Retention:** letters are deleted after `LETTER_RETENTION_DAYS` (default 90).
 - **Data collected:** public Habbo nick, song name and message. No e-mail, no password.
-- **Backoffice:** for team members only the Discord user id, display name and avatar id, plus
-  the last login time. No e-mail, no Discord token. Sessions keep no IP and no user agent.
+- **Backoffice:** for team members only the Discord user id, display name and avatar id, the
+  Habbo nick they typed, and the last login time. No e-mail, no Discord token. Sessions keep no IP and no user agent.
 - **Discord:** when enabled, nick, song and message are also posted to the team's private
   channel. Keep it private and clean old messages periodically.
 - **Avatars** are loaded directly from Habbo's public imaging server (`referrerPolicy="no-referrer"`).
@@ -73,6 +73,8 @@ Incident response (leaked token, webhook, keys): see
 - Letter nicks are **not verified**: anyone can send a letter using someone else's nick. The
   nick-based features are just for fun. If one ever needs to be trustworthy, verify nicks through a
   code placed in the Habbo profile motto.
+- The Habbo nick linked by a team member is checked for existence, not ownership (decision
+  D25): the team is small and invited.
 - Backoffice security depends on each member's Discord account: ask the team to enable 2FA in
   Discord.
 - Rate limits are in memory and reset when the API restarts. Acceptable with a single instance.

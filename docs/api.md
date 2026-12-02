@@ -38,7 +38,8 @@ Team login for the backoffice, with Discord (scope `identify`). The session is a
 | ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. `503` while the Discord app is not configured.                                                       |
 | GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|pendente\|sem-acesso` on failure                                                 |
-| GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, role, status, createdAt, lastLoginAt } }` or `401`                                                                             |
+| GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, habboNick, role, status, createdAt, lastLoginAt } }` or `401`                                                                  |
+| PUT    | `/auth/me/habbo`         | Link your own Habbo nick: `{ "habboNick": "..." }` → `{ user }`. `400` invalid or not found in Habbo, `409` already linked to someone else                     |
 | POST   | `/auth/logout`           | Ends this session                                                                                                                                              |
 | POST   | `/auth/logout-all`       | Ends every session of the logged-in person                                                                                                                     |
 | GET    | `/auth/dev/login?as=`    | **Development only** (`AUTH_DEV_LOGIN=true`): log in as `admin` or `locutor` without Discord; `as=convidado&convite=<token>` redeems an invite as a new person |
@@ -67,6 +68,11 @@ Session cookie required; `401` without one, `403` when the role does not allow t
 | DELETE | `/backoffice/invites/:id`                             | admin          | Cancel an open invite                                                                                      |
 
 Disabling someone ends their sessions at once; role changes apply on their next request.
+
+**Habbo nick:** on first access the backoffice asks each person for their Habbo nick
+(`PUT /auth/me/habbo`). The API checks it in Habbo's public API
+(`https://www.habbo.<HABBO_HOTEL>/api/public/users?name=`) and keeps the official spelling; if
+Habbo cannot be reached, the nick is accepted as typed. One nick per team member.
 
 ## Admin (terminal, emergency)
 
@@ -117,4 +123,5 @@ list of problems if anything is wrong):
 | `PUBLIC_API_URL`              | `http://localhost:3000`            | compose                            | Discord redirect = `{this}/auth/discord/callback` |
 | `BACKOFFICE_URL`              | `http://localhost:5173/backoffice` | compose                            | its origin must be in `CORS_ORIGINS`              |
 | `SESSION_DAYS`                | `14`                               | compose                            | 1–30                                              |
+| `HABBO_HOTEL`                 | `com.br`                           | default                            | hotel used to check team Habbo nicks              |
 | `AUTH_DEV_LOGIN`              | `false`                            | never                              | development only; refused in production           |

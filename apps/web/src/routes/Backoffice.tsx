@@ -1,11 +1,12 @@
 import {
+  HABBO_NICK_REGEX,
   INVITE_TOKEN_REGEX,
   type LetterStatus,
   type Me,
   type StaffMember,
   type StaffRole,
 } from '@radio-tora/shared';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import {
   devInviteUrl,
   devLoginUrl,
@@ -17,6 +18,7 @@ import {
   useLogout,
   useMe,
   useRevokeInvite,
+  useSetHabboNick,
   useSetLetterStatus,
   useStaff,
   useUpdateStaff,
@@ -52,6 +54,7 @@ function takeInviteToken(): string | null {
 /** Team area: letters for everyone, access management for admins. */
 export function Backoffice() {
   const me = useMe();
+  const [editingNick, setEditingNick] = useState(false);
   const [inviteToken] = useState(() => (isInvitePage ? takeInviteToken() : null));
 
   useEffect(() => {
@@ -70,20 +73,23 @@ export function Backoffice() {
 
   return (
     <>
-      <BoHeader user={me.data ?? null} />
+      <BoHeader user={me.data ?? null} onEditNick={() => setEditingNick(true)} />
       <main className="bo">
         {me.isLoading && <p className="bo-msg">Carregando…</p>}
         {me.isError && (
           <p className="bo-msg">Não deu pra falar com a rádio. Tenta de novo já já.</p>
         )}
         {me.data === null && (isInvitePage ? <InviteLanding token={inviteToken} /> : <Login />)}
-        {me.data && <Panel user={me.data} />}
+        {me.data && (!me.data.habboNick || editingNick) && (
+          <HabboStep current={me.data.habboNick} onDone={() => setEditingNick(false)} />
+        )}
+        {me.data?.habboNick && !editingNick && <Panel user={me.data} />}
       </main>
     </>
   );
 }
 
-function BoHeader({ user }: { user: User | null }) {
+function BoHeader({ user, onEditNick }: { user: User | null; onEditNick: () => void }) {
   const logout = useLogout();
   return (
     <header className="topo">
@@ -99,18 +105,15 @@ function BoHeader({ user }: { user: User | null }) {
           <a href="/">Ver o site</a>
           {user && (
             <span className="bo-user">
-              {user.avatarUrl && (
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  width={28}
-                  height={28}
-                  referrerPolicy="no-referrer"
-                />
-              )}
+              <PersonPicture person={user} size={28} />
               <span>
-                {user.name} · {ROLE_LABEL[user.role]}
+                {user.habboNick ?? user.name} · {ROLE_LABEL[user.role]}
               </span>
+              {user.habboNick && (
+                <button type="button" className="btn btn-cinza px bo-mini" onClick={onEditNick}>
+                  Meu nick
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-vermelho px bo-mini"
@@ -187,6 +190,91 @@ function InviteLanding({ token }: { token: string | null }) {
           </>
         )}
       </div>
+    </Window>
+  );
+}
+
+/** Habbo head when the nick is linked, otherwise the Discord picture. */
+function PersonPicture({ person, size }: { person: StaffMember; size: number }) {
+  if (person.habboNick) {
+    return (
+      <span className="bo-cabeca" style={{ width: size, height: size }}>
+        <HabboAvatar nick={person.habboNick} size="s" headOnly />
+      </span>
+    );
+  }
+  if (person.avatarUrl) {
+    return (
+      <img
+        className="bo-foto"
+        src={person.avatarUrl}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return <span className="bo-sem-foto" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** First access (and "Meu nick"): link the Discord account to a Habbo nick. */
+function HabboStep({ current, onDone }: { current: string | null; onDone: () => void }) {
+  const save = useSetHabboNick();
+  const [nick, setNick] = useState(current ?? '');
+  const [preview, setPreview] = useState(current ?? '');
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setPreview(nick.trim()), 500);
+    return () => window.clearTimeout(id);
+  }, [nick]);
+
+  const valid = HABBO_NICK_REGEX.test(nick.trim());
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    save.mutate(nick.trim(), { onSuccess: onDone });
+  };
+
+  return (
+    <Window
+      title={current ? 'TROCAR NICK DO HABBO' : 'SEU NICK NO HABBO'}
+      subtitle="Pra equipe saber quem é quem no hotel"
+      className="bo-login"
+    >
+      <form className="bo-login-in bo-nick" onSubmit={onSubmit}>
+        {!current && <p>Antes de entrar, diga qual é o seu nick no Habbo. Dá pra trocar depois.</p>}
+        <div className="bo-nick-linha">
+          <span className="mini">
+            {HABBO_NICK_REGEX.test(preview) && <HabboAvatar nick={preview} size="s" />}
+          </span>
+          <label>
+            Nick no Habbo
+            <input
+              value={nick}
+              onChange={(e) => setNick(e.target.value)}
+              maxLength={32}
+              required
+              autoComplete="nickname"
+              placeholder="Seu nick"
+            />
+          </label>
+        </div>
+        {save.error instanceof Error && <p className="aviso">{save.error.message}</p>}
+        {nick && !valid && (
+          <p className="aviso">Esse nick tem caracteres que o Habbo não aceita.</p>
+        )}
+        <div className="bo-acoes bo-acoes-esq">
+          <button type="submit" className="btn btn-vermelho px" disabled={!valid || save.isPending}>
+            {save.isPending ? 'Conferindo no Habbo…' : 'Salvar'}
+          </button>
+          {current && (
+            <button type="button" className="btn btn-cinza px" onClick={onDone}>
+              Cancelar
+            </button>
+          )}
+        </div>
+      </form>
     </Window>
   );
 }
@@ -354,23 +442,14 @@ function Access({ me }: { me: User }) {
               {g.items.length === 0 && <p className="dim">Ninguém aqui.</p>}
               {g.items.map((s) => (
                 <div key={s.id} className="bo-pessoa">
-                  {s.avatarUrl ? (
-                    <img
-                      src={s.avatarUrl}
-                      alt=""
-                      width={36}
-                      height={36}
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <span className="bo-sem-foto" aria-hidden="true" />
-                  )}
+                  <PersonPicture person={s} size={36} />
                   <div className="grow-wrap">
                     <b>
-                      {s.name}
+                      {s.habboNick ?? s.name}
                       {s.id === me.id && <span className="dim"> (você)</span>}
                     </b>
                     <small>
+                      {s.habboNick ? `Discord: ${s.name}` : 'Ainda sem nick do Habbo'} ·{' '}
                       {ROLE_LABEL[s.role]}
                       {s.lastLoginAt && ` · último acesso ${formatLetterTime(s.lastLoginAt)}`}
                     </small>
