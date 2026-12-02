@@ -106,7 +106,7 @@ function BoHeader({ user, onEditNick }: { user: User | null; onEditNick: () => v
           <a href="/">Ver o site</a>
           {user && (
             <span className="bo-user">
-              <PersonPicture person={user} size={28} />
+              <PersonPicture person={user} variant="small" />
               <span>
                 {user.habboNick ?? user.name} · {ROLE_LABEL[user.role]}
               </span>
@@ -195,28 +195,38 @@ function InviteLanding({ token }: { token: string | null }) {
   );
 }
 
-/** Habbo head when the nick is linked, otherwise the Discord picture. */
-function PersonPicture({ person, size }: { person: StaffMember; size: number }) {
+/**
+ * Habbo avatar when the nick is linked, otherwise the Discord picture.
+ * - small (header): only the head, at its real size.
+ * - card (lists): head and chest, the same frame the public site uses.
+ * Habbo pixel art is never scaled (it blurs).
+ */
+function PersonPicture({ person, variant }: { person: StaffMember; variant: 'small' | 'card' }) {
   if (person.habboNick) {
-    return (
-      <span className="bo-cabeca" style={{ width: size, height: size }}>
+    return variant === 'card' ? (
+      <span className="mini">
+        <HabboAvatar nick={person.habboNick} size="m" />
+      </span>
+    ) : (
+      <span className="bo-cabeca">
         <HabboAvatar nick={person.habboNick} size="s" headOnly />
       </span>
     );
   }
+  const px = variant === 'card' ? 48 : 28;
   if (person.avatarUrl) {
     return (
       <img
         className="bo-foto"
         src={person.avatarUrl}
         alt=""
-        width={size}
-        height={size}
+        width={px}
+        height={px}
         referrerPolicy="no-referrer"
       />
     );
   }
-  return <span className="bo-sem-foto" style={{ width: size, height: size }} aria-hidden="true" />;
+  return <span className="bo-sem-foto" style={{ width: px, height: px }} aria-hidden="true" />;
 }
 
 /** First access (and "Meu nick"): link the Discord account to a Habbo nick. */
@@ -443,7 +453,7 @@ function Access({ me }: { me: User }) {
               {g.items.length === 0 && <p className="dim">Ninguém aqui.</p>}
               {g.items.map((s) => (
                 <div key={s.id} className="bo-pessoa">
-                  <PersonPicture person={s} size={36} />
+                  <PersonPicture person={s} variant="card" />
                   <div className="grow-wrap">
                     <b>
                       {s.habboNick ?? s.name}

@@ -919,8 +919,10 @@ body.sem-natal .topo {
   display: inline-block;
   background: var(--verde);
 }
-/* Habbo head inside a small green square (same look as the site's avatars). */
+/* Habbo head (small image, real size) inside a green square, for the backoffice header. */
 .bo-cabeca {
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -929,6 +931,9 @@ body.sem-natal .topo {
   overflow: hidden;
 }
 .bo-cabeca img {
+  width: auto;
+  height: auto;
+  max-width: none;
   image-rendering: pixelated;
 }
 .bo-nick-linha {
