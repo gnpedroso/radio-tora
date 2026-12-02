@@ -53,7 +53,9 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Mount the folder, not the file: git replaces files on update and a single-file
+      # bind mount would keep showing the old version to the container.
+      - ./caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     networks: [internal, azuracast]

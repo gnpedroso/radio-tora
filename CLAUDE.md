@@ -76,7 +76,7 @@ apps/
 packages/shared/src/      # schemas.ts (contracts), habbo.ts (nick rules, avatar URL)
 infra/
   docker-compose.yml      # production API + Caddy (non-secret config lives here)
-  Caddyfile               # HTTPS reverse proxy for api. and radio.
+  caddy/Caddyfile         # HTTPS reverse proxy for api. and radio. (folder is mounted, not the file)
   scripts/                # setup-server.sh, deploy.sh, backup.sh
   local/                  # local AzuraCast for testing (ports bound to 127.0.0.1)
 docs/                     # inventory, deployment, operations, local dev, security, API, decisions, roadmap
