@@ -32,7 +32,7 @@ sed -i '' \
   -e "s/^IP_HASH_SECRET=.*/IP_HASH_SECRET=$(openssl rand -hex 32)/" \
   apps/api/.env                     # on Linux use: sed -i (without '')
 
-bun --cwd apps/api run seed         # example team
+(cd apps/api && bun run seed)    # initial team (only if the table is empty)
 bun run dev                         # API on :3000 + website on :5173
 ```
 

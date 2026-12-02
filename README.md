@@ -29,7 +29,7 @@ Requires [Bun](https://bun.sh) 1.4+.
 bun install
 cp apps/api/.env.example apps/api/.env      # then generate secrets: see docs/local-development.md
 cp apps/web/.env.example apps/web/.env
-bun --cwd apps/api run seed
+(cd apps/api && bun run seed)
 bun run dev                                 # website http://localhost:5173, API :3000
 ```
 

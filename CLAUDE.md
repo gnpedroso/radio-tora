@@ -109,7 +109,7 @@ docs/                     # inventory, deployment, operations, local dev, securi
 bun install                 # at the root (workspaces)
 bun run dev                 # API (:3000) + web (:5173)
 bun run dev:api | dev:web   # separately
-bun --cwd apps/api run seed # initial team (only if empty)
+(cd apps/api && bun run seed) # initial team (only if empty)
 bun run check               # lint + typecheck + tests + build (run before every commit)
 bun run format              # Biome format + organize imports
 ```
