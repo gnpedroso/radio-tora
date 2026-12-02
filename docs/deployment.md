@@ -238,11 +238,13 @@ Add each record with **NOVA ENTRADA**, then **SALVAR ALTERAÇÕES**:
 
 ```bash
 dig +short NS radiotora.com.br                        # a.auto.dns.br, b.auto.dns.br
-dig +short @a.auto.dns.br radio.radiotora.com.br      # published at the source
+dig +short @a.sec.dns.br radio .radiotora.com.br      # published at the source
 dig +short @1.1.1.1 radio.radiotora.com.br            # visible to public resolvers
 ```
 
-Allow up to 1–2 hours after saving. On the VPS: `getent hosts radio.radiotora.com.br api.radiotora.com.br`.
+Query `a.sec.dns.br` (the servers listed by `dig NS`), not `a.auto.dns.br`. Allow up to 1–2 hours
+after saving. If public resolvers answer but the Mac does not, flush its cache:
+`sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`. On the VPS: `getent hosts radio.radiotora.com.br api.radiotora.com.br`.
 
 ## 6. GitHub repository and deploy key
 

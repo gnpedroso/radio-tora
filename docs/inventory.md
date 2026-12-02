@@ -7,17 +7,17 @@ Last reviewed: 2026-12-01.
 
 ## Domains and URLs
 
-| What            | Value                                                                              |
-| --------------- | ---------------------------------------------------------------------------------- |
-| Domain          | `radiotora.com.br`                                                                 |
-| Registrar       | Registro.br (account tied to the owner's CPF, service provider set to **NENHUM**)  |
-| DNS hosting     | Registro.br free DNS servers (`a.auto.dns.br`, `b.auto.dns.br`), **advanced mode** |
-| Public website  | `https://www.radiotora.com.br` (canonical)                                         |
-| Apex redirect   | `https://radiotora.com.br` → 308 → `https://www.radiotora.com.br` (done by Vercel) |
-| API             | `https://api.radiotora.com.br`                                                     |
-| AzuraCast panel | `https://radio.radiotora.com.br`                                                   |
-| Audio stream    | `https://radio.radiotora.com.br/listen/radio_tora/radio.mp3`                       |
-| Pop-up player   | `https://www.radiotora.com.br/player`                                              |
+| What            | Value                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Domain          | `radiotora.com.br`                                                                          |
+| Registrar       | Registro.br (account tied to the owner's CPF, service provider set to **NENHUM**)           |
+| DNS hosting     | Registro.br free DNS servers (`a.sec.dns.br`, `b.sec.dns.br`, DNSSEC on), **advanced mode** |
+| Public website  | `https://www.radiotora.com.br` (canonical)                                                  |
+| Apex redirect   | `https://radiotora.com.br` → 308 → `https://www.radiotora.com.br` (done by Vercel)          |
+| API             | `https://api.radiotora.com.br`                                                              |
+| AzuraCast panel | `https://radio.radiotora.com.br`                                                            |
+| Audio stream    | `https://radio.radiotora.com.br/listen/radio_tora/radio.mp3`                                |
+| Pop-up player   | `https://www.radiotora.com.br/player`                                                       |
 
 ### DNS zone (Registro.br, advanced mode)
 
