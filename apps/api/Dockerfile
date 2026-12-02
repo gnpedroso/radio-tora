@@ -1,14 +1,18 @@
 # syntax=docker/dockerfile:1
 # Build from the monorepo ROOT:  docker build -f apps/api/Dockerfile .
-FROM oven/bun:1-alpine AS deps
+# Bun version is pinned so an upstream release cannot change the install layout unnoticed.
+ARG BUN_VERSION=1.4.5
+FROM oven/bun:${BUN_VERSION}-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN bun install --frozen-lockfile --production --filter '@radio-tora/api'
+# --linker hoisted: every dependency goes to /app/node_modules, the only folder copied below.
+RUN bun install --frozen-lockfile --production --filter '@radio-tora/api' --linker hoisted \
+ && test -d node_modules/hono && test -d node_modules/zod
 
-FROM oven/bun:1-alpine
+FROM oven/bun:${BUN_VERSION}-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     DATABASE_PATH=/data/radio-tora.sqlite \

@@ -38,6 +38,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f apps/api/Dockerfile -t radio-tora-api .
+      # Smoke test: the image must start in production mode and answer /health.
+      - name: Start the image and check /health
+        run: |
+          docker run -d --name api-smoke \
+            -e NODE_ENV=production \
+            -e CORS_ORIGINS=https://example.com \
+            -e ADMIN_TOKEN="$(openssl rand -hex 32)" \
+            -e IP_HASH_SECRET="$(openssl rand -hex 32)" \
+            radio-tora-api
+          for _ in $(seq 1 30); do
+            if docker exec api-smoke bun -e "const r=await fetch('http://127.0.0.1:3000/health');process.exit(r.ok?0:1)" 2>/dev/null; then
+              echo "API is healthy"; exit 0
+            fi
+            sleep 1
+          done
+          docker logs api-smoke
+          exit 1
 
   # ----------------------------------------------------------------
   # API deploy to the VPS. Runs only on pushes to main and only if every
