@@ -37,4 +37,6 @@ if [ "$status" != "healthy" ]; then
 fi
 
 docker image prune -f >/dev/null
+# Build cache grows with every deploy; keep only the last week (speeds up rebuilds, saves disk).
+docker builder prune -f --filter until=168h >/dev/null
 echo "==> $(date '+%F %T') deploy ok"

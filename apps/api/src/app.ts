@@ -126,16 +126,19 @@ export function createApp({
   app.onError(onError);
   app.notFound((c) => c.json({ error: 'Não encontrado' }, 404));
 
-  // Lean log: no plain-text IP, no request body.
+  // Lean log: no plain-text IP, no request body. Successful, fast reads are not logged
+  // (listeners poll now-playing all day); errors, changes and slow requests are.
   app.use(async (c, next) => {
     const started = performance.now();
     await next();
-    if (c.req.path === '/health') return;
+    const ms = performance.now() - started;
+    const quietRead = c.req.method === 'GET' && c.res.status < 400 && ms < 1000;
+    if (c.req.path === '/health' || quietRead) return;
     logger.info('request', {
       method: c.req.method,
       path: c.req.path,
       status: c.res.status,
-      ms: Math.round(performance.now() - started),
+      ms: Math.round(ms),
     });
   });
 

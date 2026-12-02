@@ -542,3 +542,17 @@ describe('events', () => {
     expect((await create(admin, { date: '2030-02-10', title: 'x'.repeat(61) })).status).toBe(400);
   });
 });
+
+describe('housekeeping', () => {
+  test('old used or expired invites are purged; open ones stay', async () => {
+    ctx = start();
+    const admin = (await login('boot')).cookie;
+    await invite(admin, 'locutor');
+    await invite(admin, 'locutor');
+    const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+    ctx.db.query('UPDATE invites SET used_at = $old, expires_at = $old WHERE id = 1').run({ old });
+    expect(new AuthRepository(ctx.db).purgeOldInvites()).toBe(1);
+    const left = ctx.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM invites').get();
+    expect(left?.n).toBe(1);
+  });
+});

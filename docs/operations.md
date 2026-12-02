@@ -223,6 +223,38 @@ curl -s https://api.radiotora.com.br/health
 Stopping the API closes SQLite cleanly, so there are no leftover `-wal`/`-shm` files to worry
 about. Test a restore at least once after setting up backups.
 
+## Capacity and costs
+
+The VPS (Hostinger KVM 1: 1 vCPU, 4 GB RAM, 50 GB NVMe, 4 TB transfer/month) has a fixed price.
+Going over the transfer allowance is not billed: the link is slowed down. So the goal is to stay
+well inside the limits.
+
+**Transfer.** Audio is almost all of it: each listener at 128 kbps uses ~58 MB/hour. 4 TB covers
+about 95 listeners connected 24/7 for a whole month; 50 at all times would use ~2.1 TB. Keep a
+listener cap in AzuraCast (station → **Mount Points** → mount → **Max Listeners**, e.g. `80`)
+and check usage in the Hostinger panel (VPS → **Overview** → bandwidth).
+
+**Memory and disk.** AzuraCast is the largest user (about 1–1.5 GB). The API is capped at
+256 MB and Caddy at 128 MB in `infra/docker-compose.yml`. Logs rotate (3 × 10 MB per container);
+deploys prune old images and build cache older than a week. Check:
+
+```bash
+free -h                                   # memory: "available" should stay above ~1 GB
+df -h /                                   # disk: keep at least 10 GB free
+docker stats --no-stream                  # memory per container
+docker system df                          # images, volumes and build cache
+```
+
+**AzuraCast settings that save resources** (Administration → System Settings):
+
+- **Listener Analytics Collection:** `Limited` (or `None`).
+- **Days of Playback History to Keep:** `30`.
+- **Automated backups** (Administration → Backups): exclude media; keep 2–3.
+
+**Website and CI.** Vercel's free plan serves the static site (avatars come straight from
+Habbo, the audio from the VPS). GitHub Actions minutes for private repositories are limited
+per month; each push uses about 2 minutes.
+
 ## Server maintenance
 
 - Security updates are installed automatically (`unattended-upgrades`). Reboot when

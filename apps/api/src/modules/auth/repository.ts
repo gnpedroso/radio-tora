@@ -230,6 +230,18 @@ export class AuthRepository {
       .run({ inviteId, staffId });
   }
 
+  /** Invites used, cancelled or expired more than 30 days ago (no longer useful). */
+  purgeOldInvites(): number {
+    const before = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    return this.db
+      .query(
+        `DELETE FROM invites
+         WHERE COALESCE(used_at, revoked_at, expires_at) < $before
+           AND (used_at IS NOT NULL OR revoked_at IS NOT NULL OR expires_at < $before)`,
+      )
+      .run({ before }).changes;
+  }
+
   purgeExpiredSessions(): number {
     return this.db.query('DELETE FROM sessions WHERE expires_at <= $now').run({ now: nowIso() })
       .changes;

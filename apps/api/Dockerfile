@@ -27,6 +27,7 @@ RUN mkdir -p /data && chown bun:bun /data
 USER bun
 VOLUME ["/data"]
 EXPOSE 3000
+# busybox wget (already in the image): no extra Bun process (~30 MB) every 30 s.
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1
 CMD ["bun", "apps/api/src/index.ts"]

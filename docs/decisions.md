@@ -196,3 +196,14 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
   function (`liveSchedule`, `packages/shared`) with tests.
 - **Why:** the schedule alone said "no ar" at the slot's time even if the DJ had not started,
   and showed nothing for unscheduled lives. Reusing the existing SSE adds no server load.
+
+### D28. Resource budget on the VPS
+
+- **Decision:** keep the API lean on the single VPS: one SSE stream per page; now-playing and
+  schedule fetched on a timer regardless of listeners; only errors, changes and slow requests
+  logged; Docker healthcheck with busybox `wget` (no extra Bun process); bounded Discord queue
+  (100); daily purge of letters, sessions and old invites; deploys prune old images and build
+  cache; the SSE stream is never compressed. CI validates the Caddyfile and waits for the
+  image's own healthcheck before any deploy.
+- **Why:** the VPS has a fixed price and a 4 TB transfer allowance (throttled, not billed, when
+  exceeded); the real risk is running out of memory, disk or transfer, not an extra bill.

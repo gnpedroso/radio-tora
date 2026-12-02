@@ -17,6 +17,8 @@ const purge = () => {
   if (removed) logger.info('letters_purged', { removed });
   const sessions = authRepo.purgeExpiredSessions();
   if (sessions) logger.info('sessions_purged', { sessions });
+  const invites = authRepo.purgeOldInvites();
+  if (invites) logger.info('invites_purged', { invites });
 };
 purge();
 const purgeTimer = setInterval(purge, DAY);

@@ -37,22 +37,29 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Validate the Caddyfile
+        run: |
+          docker run --rm -e DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
+            -v "$PWD/infra/caddy:/etc/caddy:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker build -f apps/api/Dockerfile -t radio-tora-api .
       # Smoke test: the image must start in production mode and answer /health.
-      - name: Start the image and check /health
+      - name: Start the image and wait for its HEALTHCHECK
         run: |
-          docker run -d --name api-smoke \
+          # Short health interval: the image's own HEALTHCHECK must report "healthy",
+          # exactly what deploy.sh waits for on the VPS.
+          docker run -d --name api-smoke --health-interval=2s --health-start-period=1s \
             -e NODE_ENV=production \
             -e CORS_ORIGINS=https://example.com \
             -e ADMIN_TOKEN="$(openssl rand -hex 32)" \
             -e IP_HASH_SECRET="$(openssl rand -hex 32)" \
             radio-tora-api
           for _ in $(seq 1 30); do
-            if docker exec api-smoke bun -e "const r=await fetch('http://127.0.0.1:3000/health');process.exit(r.ok?0:1)" 2>/dev/null; then
-              echo "API is healthy"; exit 0
-            fi
+            status=$(docker inspect -f '{{.State.Health.Status}}' api-smoke)
+            if [ "$status" = "healthy" ]; then echo "API is healthy"; exit 0; fi
             sleep 1
           done
+          docker inspect -f '{{json .State.Health}}' api-smoke
           docker logs api-smoke
           exit 1
 

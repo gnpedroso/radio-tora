@@ -20,7 +20,9 @@
 
 api.{$DOMAIN} {
 	import security_headers
-	encode zstd gzip
+	# Compress JSON, but never the live stream: compression can hold SSE events back.
+	@compressible not path /now-playing/stream
+	encode @compressible zstd gzip
 	request_body {
 		max_size 64KB
 	}

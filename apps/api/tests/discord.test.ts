@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { Letter } from '@radio-tora/shared';
 import { loadEnv } from '../src/env';
-import { DiscordNotifier, escapeDiscord, letterPayload } from '../src/modules/letters/discord';
+import {
+  DiscordNotifier,
+  escapeDiscord,
+  letterPayload,
+  MAX_PENDING,
+} from '../src/modules/letters/discord';
 import { postLetter, setup } from './helpers';
 
 const letter: Letter = {
@@ -68,5 +73,22 @@ describe('Discord', () => {
       loadEnv({ ...base, DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/abc-DEF_1' })
         .DISCORD_WEBHOOK_URL,
     ).toBeTruthy();
+  });
+});
+
+describe('Discord queue limit', () => {
+  test('keeps at most MAX_PENDING sends in memory when Discord hangs', () => {
+    const hanging = (() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    const notifier = new DiscordNotifier('https://discord.com/api/webhooks/1/abc', hanging);
+    const letter = {
+      id: 1,
+      nick: 'Ana',
+      song: 'Last Christmas',
+      message: '',
+      status: 'new' as const,
+      createdAt: new Date().toISOString(),
+    };
+    for (let i = 0; i < MAX_PENDING + 25; i++) notifier.letterCreated({ ...letter, id: i });
+    expect(notifier.pendingCount).toBe(MAX_PENDING);
   });
 });

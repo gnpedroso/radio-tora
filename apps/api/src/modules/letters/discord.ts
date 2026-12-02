@@ -37,11 +37,15 @@ export function letterPayload(letter: Letter) {
 /**
  * Posts each letter to a Discord channel through a webhook.
  * Server-side only: the webhook URL is a secret and never reaches the website.
- * Sends are queued (one at a time), with a timeout and one retry on 429.
+ * Sends are queued (one at a time), with a timeout and one retry on 429. If Discord is down,
+ * at most MAX_PENDING sends wait in memory; extra ones are skipped (letters stay in the database).
  * Failures never affect the sender: the letter is already saved in the database.
  */
+export const MAX_PENDING = 100;
+
 export class DiscordNotifier implements LetterNotifier {
   private queue: Promise<void> = Promise.resolve();
+  private pending = 0;
 
   constructor(
     private readonly webhookUrl: string,
@@ -49,7 +53,22 @@ export class DiscordNotifier implements LetterNotifier {
   ) {}
 
   letterCreated(letter: Letter): void {
-    this.queue = this.queue.then(() => this.send(letterPayload(letter), letter.id)).catch(() => {});
+    if (this.pending >= MAX_PENDING) {
+      logger.warn('discord_queue_full', { letterId: letter.id });
+      return;
+    }
+    this.pending += 1;
+    this.queue = this.queue
+      .then(() => this.send(letterPayload(letter), letter.id))
+      .catch(() => {})
+      .finally(() => {
+        this.pending -= 1;
+      });
+  }
+
+  /** Sends waiting or in progress. */
+  get pendingCount(): number {
+    return this.pending;
   }
 
   /** Waits for pending sends (useful in tests and on shutdown). */
