@@ -56,8 +56,8 @@ describe('configuration', () => {
     ).toBe('production');
     // internal call to the AzuraCast container may use http; external hosts may not
     const prod = { ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://radiotora.com.br' };
-    expect(loadEnv({ ...prod, AZURACAST_URL: 'http://azuracast' }).AZURACAST_URL).toBe(
-      'http://azuracast',
+    expect(loadEnv({ ...prod, AZURACAST_URL: 'http://azuracast:8080' }).AZURACAST_URL).toBe(
+      'http://azuracast:8080',
     );
     expect(() => loadEnv({ ...prod, AZURACAST_URL: 'http://radio.exemplo.com' })).toThrow();
   });

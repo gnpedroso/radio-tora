@@ -59,7 +59,7 @@ list of problems if anything is wrong):
 | `TRUST_PROXY`                 | `false`                    | compose (`true`)                   | read `X-Forwarded-For` only behind Caddy     |
 | `ADMIN_TOKEN`                 | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
 | `IP_HASH_SECRET`              | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
-| `AZURACAST_URL`               | empty                      | compose (`http://azuracast`)       | http allowed only for internal hosts         |
+| `AZURACAST_URL`               | empty                      | compose (`http://azuracast:8080`)  | http allowed only for internal hosts         |
 | `AZURACAST_STATION`           | `radio_tora`               | compose                            | letters, digits, `-`, `_` only               |
 | `STREAM_URL`                  | AzuraCast's `listen_url`   | compose                            | public stream URL listeners play             |
 | `NOW_PLAYING_INTERVAL_MS`     | `10000`                    | compose                            | 3 000–120 000                                |

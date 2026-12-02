@@ -88,7 +88,8 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
 
 ### D13. Caddy and API join AzuraCast's Docker network
 
-- **Decision:** connect to `azuracast_default` and call `azuracast:80`.
+- **Decision:** connect to `azuracast_default` and call `azuracast:8080` (the container listens on
+  `AZURACAST_HTTP_PORT`, which the installer sets to 8080).
 - **Why:** direct and reliable; going through host ports would depend on Docker's
   inter-network rules and the `DOCKER-USER` firewall.
 

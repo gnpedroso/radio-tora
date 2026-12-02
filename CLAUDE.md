@@ -27,7 +27,8 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
 
 - **Audio:** AzuraCast (open source), installed with the official installer in `/var/azuracast`,
   ports 8080/8443 closed to the internet (SSH tunnel only). Caddy and the API join AzuraCast's
-  Docker network (`azuracast_default`) and talk to the `azuracast:80` container directly.
+  Docker network (`azuracast_default`) and talk to the `azuracast:8080` container directly (AzuraCast listens
+  on `AZURACAST_HTTP_PORT` inside its container).
   Listeners play `https://radio.<domain>/listen/radio_tora/radio.mp3`.
 - **API** (`apps/api`): Bun + Hono. Caches AzuraCast's now-playing (one request every 10 s) and
   schedule (every 5 min) regardless of listener count, and pushes now-playing in real time over

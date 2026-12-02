@@ -20,7 +20,7 @@ services:
       NODE_ENV: production
       TRUST_PROXY: "true"
       CORS_ORIGINS: https://radiotora.com.br,https://www.radiotora.com.br
-      AZURACAST_URL: http://azuracast
+      AZURACAST_URL: http://azuracast:8080 # AzuraCast listens on AZURACAST_HTTP_PORT inside its container
       AZURACAST_STATION: radio_tora
       STREAM_URL: https://radio.radiotora.com.br/listen/radio_tora/radio.mp3
       NOW_PLAYING_INTERVAL_MS: "10000"
