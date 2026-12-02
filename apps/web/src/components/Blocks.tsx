@@ -2,7 +2,7 @@ import { liveSchedule } from '@radio-tora/shared';
 import { useEvents, useNowPlayingSnapshot, useScheduleToday, useTeam } from '../api/hooks';
 import { config } from '../lib/config';
 import { daysUntil, formatEventDate } from '../lib/time';
-import { HabboAvatar } from './HabboAvatar';
+import { AutoDjAvatar, HabboAvatar } from './HabboAvatar';
 import { Window } from './Window';
 
 export function ChristmasCountdown() {
@@ -94,7 +94,9 @@ export function ScheduleToday() {
         )}
         {slots.map((s) => (
           <div key={s.id} className={`slot ${s.state === 'on-air' ? 'agora' : ''}`}>
-            <span className="mini">{s.live && <HabboAvatar nick={s.presenter} size="m" />}</span>
+            <span className="mini">
+              {s.live ? <HabboAvatar nick={s.presenter} size="m" /> : <AutoDjAvatar size="m" />}
+            </span>
             <span>
               <b>{s.show}</b>
               <small>

@@ -1,6 +1,6 @@
 import { useNowPlayingSnapshot } from '../api/hooks';
 import { useAudio } from '../player/AudioProvider';
-import { HabboAvatar } from './HabboAvatar';
+import { AutoDjAvatar, HabboAvatar } from './HabboAvatar';
 import { ProgressBar } from './ProgressBar';
 import { VolumeBars } from './VolumeBars';
 
@@ -20,6 +20,7 @@ export function NowPlayingCard({ compact = false }: { compact?: boolean }) {
     <div className={`player ${compact ? 'player-compacto' : ''}`}>
       <div className="avatar px">
         {np?.live && <HabboAvatar nick={np.presenter.nick} size={compact ? 'm' : 'l'} />}
+        {np && !np.live && np.online && <AutoDjAvatar size={compact ? 'm' : 'l'} />}
       </div>
       <div className="info">
         <span className={`ao-vivo px ${status !== 'ao-vivo' ? 'off' : ''}`}>{badge}</span>

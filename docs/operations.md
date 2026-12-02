@@ -160,6 +160,12 @@ Admins: **Equipe** adds, edits, reorders (↑ ↓) and removes the people shown 
 "Próximos eventos"; an event disappears from the site the day after its date. Changes show up on
 the site within a minute.
 
+### Change the AutoDJ avatar (lumberjack)
+
+The AutoDJ is drawn from an outfit recipe, not an account. Dress a character in the hotel, reload,
+then copy its `figureString` (`curl -s "https://www.habbo.com.br/api/public/users?name=<nick>"`,
+encode `:` as `%3A`) into `autoDjFigure` in `apps/web/src/lib/config.ts` and push.
+
 ### Lost admin access
 
 Ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` (`infra/.env.api`) are always admins. Add the owner's Discord

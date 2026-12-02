@@ -189,6 +189,6 @@ If you touch any of the above, update `docs/security.md` and the tests.
 **Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events and team managed in the backoffice, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
-**Next:** AutoDJ avatar (a Habbo lumberjack), then an audit log.
+**Next:** an audit log. The AutoDJ avatar is a Habbo lumberjack drawn from `autoDjFigure` in `apps/web/src/lib/config.ts`.
 **Decided for now:** no daily gift. Next ideas in
 [docs/roadmap.md](docs/roadmap.md).

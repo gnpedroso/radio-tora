@@ -18,18 +18,30 @@ export const HABBO_HOTELS = [
 ] as const;
 export type HabboHotel = (typeof HABBO_HOTELS)[number];
 
-/** Official avatar URL (Habbo's public imaging). The nick is always encoded. */
-export function habboAvatarUrl(
-  nick: string,
-  opts: { hotel?: HabboHotel; size?: 's' | 'm' | 'l'; headOnly?: boolean } = {},
-): string {
+type AvatarOpts = { hotel?: HabboHotel; size?: 's' | 'm' | 'l'; headOnly?: boolean };
+
+/** Outfit ("figure") recipe as Habbo writes it: parts like `hr-3247-1401` joined by dots. */
+export const HABBO_FIGURE_REGEX =
+  /^[a-z]{2}-\d{1,6}(-\d{1,6}){0,3}(\.[a-z]{2}-\d{1,6}(-\d{1,6}){0,3}){0,19}$/;
+
+function imagingUrl(who: Record<string, string>, opts: AvatarOpts): string {
   const hotel = opts.hotel ?? 'com.br';
   const params = new URLSearchParams({
-    user: nick,
+    ...who,
     direction: '2',
     head_direction: '3',
     size: opts.size ?? 'l',
   });
   if (opts.headOnly) params.set('headonly', '1');
   return `https://www.habbo.${hotel}/habbo-imaging/avatarimage?${params.toString()}`;
+}
+
+/** Official avatar URL of a player (Habbo's public imaging). The nick is always encoded. */
+export function habboAvatarUrl(nick: string, opts: AvatarOpts = {}): string {
+  return imagingUrl({ user: nick }, opts);
+}
+
+/** Avatar drawn from an outfit recipe, with no account behind it (e.g. the AutoDJ). */
+export function habboFigureUrl(figure: string, opts: AvatarOpts = {}): string {
+  return imagingUrl({ figure }, opts);
 }
