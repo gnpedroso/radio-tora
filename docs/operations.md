@@ -231,7 +231,8 @@ well inside the limits.
 
 **Transfer.** Audio is almost all of it: each listener at 128 kbps uses ~58 MB/hour. 4 TB covers
 about 95 listeners connected 24/7 for a whole month; 50 at all times would use ~2.1 TB. Keep a
-listener cap in AzuraCast (station → **Mount Points** → mount → **Max Listeners**, e.g. `80`)
+listener cap in AzuraCast (station → **Profile** → **Edit Profile** → **Broadcasting** →
+**Maximum Listeners**: `80`; save and restart broadcasting)
 and check usage in the Hostinger panel (VPS → **Overview** → bandwidth).
 
 **Memory and disk.** AzuraCast is the largest user (about 1–1.5 GB). The API is capped at
