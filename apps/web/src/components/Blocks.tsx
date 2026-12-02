@@ -72,7 +72,7 @@ export function ScheduleToday() {
         {data?.slots.length === 0 && <p className="dim">Hoje é dia de AutoDJ tocando sem parar!</p>}
         {data?.slots.map((s) => (
           <div key={s.id} className={`slot ${s.isNow ? 'agora' : ''}`}>
-            <span className="mini">{s.live && <HabboAvatar nick={s.presenter} size="s" />}</span>
+            <span className="mini">{s.live && <HabboAvatar nick={s.presenter} size="m" />}</span>
             <span>
               <b>{s.show}</b>
               <small>
@@ -95,7 +95,7 @@ export function Team() {
         {data?.members.map((m) => (
           <div key={m.id} className="slot">
             <span className="mini">
-              <HabboAvatar nick={m.nick} size="s" />
+              <HabboAvatar nick={m.nick} size="m" />
             </span>
             <span>
               <b>{m.nick}</b>

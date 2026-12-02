@@ -247,7 +247,7 @@ function HabboStep({ current, onDone }: { current: string | null; onDone: () => 
         {!current && <p>Antes de entrar, diga qual é o seu nick no Habbo. Dá pra trocar depois.</p>}
         <div className="bo-nick-linha">
           <span className="mini">
-            {HABBO_NICK_REGEX.test(preview) && <HabboAvatar nick={preview} size="s" />}
+            {HABBO_NICK_REGEX.test(preview) && <HabboAvatar nick={preview} size="m" />}
           </span>
           <label>
             Nick no Habbo
@@ -381,7 +381,7 @@ function Letters() {
         {letters.data?.letters.map((l) => (
           <article key={l.id} className="bo-carta">
             <span className="mini">
-              <HabboAvatar nick={l.nick} size="s" />
+              <HabboAvatar nick={l.nick} size="m" />
             </span>
             <div className="bo-carta-txt">
               <p className="bo-carta-topo">

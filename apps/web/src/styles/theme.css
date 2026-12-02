@@ -612,19 +612,24 @@ form.cartinha input {
   background: #24401f;
   outline: 2px solid var(--verde-claro);
 }
+/* Habbo avatar frame: the medium image (64x110) at its real size, showing head and chest.
+   Never scale Habbo pixel art: it blurs. */
 .mini {
-  width: 44px;
-  height: 52px;
+  width: 64px;
+  height: 76px;
   flex-shrink: 0;
   background: var(--verde);
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
   overflow: hidden;
 }
 .mini img {
-  width: 54px;
-  margin-bottom: -4px;
+  width: 64px;
+  height: 110px;
+  max-width: none;
+  margin-top: -8px;
+  image-rendering: pixelated;
 }
 .slot b {
   display: block;
