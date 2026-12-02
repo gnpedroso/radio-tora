@@ -101,6 +101,13 @@ describe('Discord login', () => {
     expect(cookie).toContain('SameSite=Lax');
   });
 
+  test('without a Discord app it returns to the login screen, not raw JSON', async () => {
+    ctx = setup({ BACKOFFICE_URL: `${ORIGIN}/backoffice` });
+    const res = await ctx.app.request('/auth/discord/login');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`${ORIGIN}/backoffice?erro=indisponivel`);
+  });
+
   test('rejects a callback whose state does not match', async () => {
     ctx = start();
     const res = await ctx.app.request('/auth/discord/callback?code=boot&state=forged', {

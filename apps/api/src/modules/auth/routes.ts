@@ -56,7 +56,8 @@ export function authRoutes(deps: Deps) {
   const app = new Hono<StaffEnv>()
     .use(noStore)
     .get('/discord/login', (c) => {
-      if (!deps.discord) throw new HttpError(503, 'Login com Discord ainda não configurado.');
+      // Not configured yet: back to the login screen with a friendly message, never raw JSON.
+      if (!deps.discord) return c.redirect(back('indisponivel'), 302);
       const invite = c.req.query('convite');
       if (invite !== undefined && !INVITE_TOKEN_REGEX.test(invite)) {
         return c.redirect(back('convite-invalido'), 302);

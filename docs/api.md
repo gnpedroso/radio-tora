@@ -36,8 +36,8 @@ Team login for the backoffice, with Discord (scope `identify`). The session is a
 
 | Method | Route                    | Description                                                                                                                                                    |
 | ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. `503` while the Discord app is not configured.                                                       |
-| GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|pendente\|sem-acesso` on failure                                                 |
+| GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. Without a Discord app: back to `BACKOFFICE_URL?erro=indisponivel`.                                   |
+| GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|indisponivel\|sem-acesso\|convite-invalido` on failure                           |
 | GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, habboNick, role, status, createdAt, lastLoginAt } }` or `401`                                                                  |
 | PUT    | `/auth/me/habbo`         | Link your own Habbo nick: `{ "habboNick": "..." }` → `{ user }`. `400` invalid or not found in Habbo, `409` already linked to someone else                     |
 | POST   | `/auth/logout`           | Ends this session                                                                                                                                              |

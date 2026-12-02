@@ -36,6 +36,7 @@ const ROLE_LABEL: Record<StaffRole, string> = { admin: 'Admin', locutor: 'Locuto
 const LOGIN_ERRORS: Record<string, string> = {
   login: 'Não deu pra entrar agora. Tenta de novo.',
   cancelado: 'Login cancelado.',
+  indisponivel: 'O login com Discord ainda não foi ligado. Tenta de novo mais tarde.',
   'sem-acesso':
     'Essa conta do Discord não faz parte da equipe. Para entrar, peça um convite a um admin da rádio.',
   'convite-invalido':
