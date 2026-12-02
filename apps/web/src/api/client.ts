@@ -26,7 +26,8 @@ export async function api<S extends z.ZodType>(
     res = await fetch(`${config.apiUrl}${path}`, {
       ...init,
       signal: init.signal ?? AbortSignal.timeout(10_000),
-      credentials: 'omit',
+      // Public calls never send cookies; only backoffice calls opt in (see api/backoffice.ts).
+      credentials: init.credentials ?? 'omit',
       headers: { accept: 'application/json', ...init.headers },
     });
   } catch {

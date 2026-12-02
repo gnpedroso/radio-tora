@@ -19,7 +19,8 @@ unless stated otherwise.
 8. [AzuraCast production settings](#8-azuracast-production-settings)
 9. [Website on Vercel](#9-website-on-vercel)
 10. [Automatic deploys](#10-automatic-deploys)
-11. [Final checklist](#11-final-checklist)
+11. [Backoffice login (Discord)](#11-backoffice-login-discord)
+12. [Final checklist](#12-final-checklist)
 
 ---
 
@@ -389,7 +390,39 @@ rm ~/ci_deploy ~/ci_deploy.pub
 
 Test: push a commit to `main` and check **Actions → CI → deploy**.
 
-## 11. Final checklist
+## 11. Backoffice login (Discord)
+
+The team logs in at `https://www.radiotora.com.br/backoffice` with Discord. No Discord server or
+channel is needed, only a Discord **application** (it gives the login button its identity).
+
+1. Open https://discord.com/developers/applications (logged in with your Discord account) →
+   **New Application** → name `Rádio Tora` → accept the terms → **Create**.
+2. **OAuth2** → **Redirects** → **Add Redirect**:
+   `https://api.radiotora.com.br/auth/discord/callback` → **Save Changes**. Register only this URL.
+3. On the same page copy the **Client ID**, then **Reset Secret** → copy the **Client Secret**
+   (store it in the password manager; Discord shows it once).
+4. Get your Discord **user id**: Discord app → **Settings → Advanced → Developer Mode** on; then
+   right-click your name → **Copy User ID**.
+5. **(VPS)** Fill in the three values and apply:
+
+   ```bash
+   cd ~/radio-tora/infra
+   nano .env.api
+   # DISCORD_CLIENT_ID=<client id>
+   # DISCORD_CLIENT_SECRET=<client secret>
+   # BOOTSTRAP_ADMIN_DISCORD_IDS=<your user id>
+   docker compose up -d
+   docker compose ps          # api healthy
+   ```
+
+6. Open `https://www.radiotora.com.br/backoffice` → **Entrar com Discord** → authorize. You land
+   in the backoffice as Admin. Add the rest of the team as described in
+   [operations.md → Backoffice](operations.md#backoffice).
+
+The other backoffice settings (`PUBLIC_API_URL`, `BACKOFFICE_URL`, `SESSION_DAYS`) are already in
+`infra/docker-compose.yml`. Never set `AUTH_DEV_LOGIN` on the server.
+
+## 12. Final checklist
 
 - [ ] `https://radiotora.com.br` → `https://www.radiotora.com.br`; audio plays; current song,
       schedule and team are shown.
@@ -402,4 +435,5 @@ Test: push a commit to `main` and check **Actions → CI → deploy**.
 - [ ] A push to `main` deploys automatically.
 - [ ] Daily backup cron installed and one restore tested ([operations.md](operations.md#backups)).
 - [ ] 2FA on AzuraCast admin and Registro.br.
+- [ ] Backoffice: you can log in with Discord; a second account appears as a pending request.
 - [ ] Headers checked at https://securityheaders.com for the website and the API.

@@ -2,7 +2,9 @@
 
 Base URL: `https://api.radiotora.com.br`. JSON everywhere. Errors are always
 `{ "error": "<message>" }`; messages are in Brazilian Portuguese because the website shows them
-to listeners. Exact shapes: `packages/shared/src/schemas.ts`.
+to listeners. Exact shapes: `packages/shared/src/schemas.ts` and
+`packages/shared/src/backoffice.ts`. A `429` also carries `retryAfter` (seconds) in the body and
+the `Retry-After` header.
 
 ## Public
 
@@ -19,11 +21,45 @@ to listeners. Exact shapes: `packages/shared/src/schemas.ts`.
 nothing.
 
 `POST /letters` status codes: `400` invalid data or not JSON · `409` same song requested
-recently · `413` body too large · `429` rate limited (see `Retry-After`).
+recently · `413` body too large · `429` cooldown (one letter per nick and per connection every
+5 minutes) or rate limited; `retryAfter` says how many seconds to wait.
 
 Accepted letters are also posted to Discord when `DISCORD_WEBHOOK_URL` is set.
 
-## Admin
+## Login (`/auth`)
+
+Team login for the backoffice, with Discord (scope `identify`). The session is a cookie
+(`__Host-rt_session` in production; `HttpOnly`, `Secure`, `SameSite=Strict`), valid for
+`SESSION_DAYS`. The server keeps only a SHA-256 hash of the token. Responses are
+`Cache-Control: no-store`. Every route except the two Discord redirects requires an `Origin` from
+`CORS_ORIGINS` when it changes something.
+
+| Method | Route                    | Description                                                                                                    |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/auth/discord/login`    | Sets a short-lived state cookie and redirects to Discord. `503` while the Discord app is not configured.       |
+| GET    | `/auth/discord/callback` | Discord returns here. Ends on `BACKOFFICE_URL`, with `?erro=login\|cancelado\|pendente\|sem-acesso` on failure |
+| GET    | `/auth/me`               | `{ user: { id, name, avatarUrl, role, status, createdAt, lastLoginAt } }` or `401`                             |
+| POST   | `/auth/logout`           | Ends this session                                                                                              |
+| POST   | `/auth/logout-all`       | Ends every session of the logged-in person                                                                     |
+| GET    | `/auth/dev/login?as=`    | **Development only** (`AUTH_DEV_LOGIN=true`): log in as `admin`, `locutor` or `pending` without Discord        |
+
+Who gets in: Discord ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` are always active admins. Anyone else
+becomes a **pending request** on first login (at most 50 kept) until an admin approves them.
+
+## Backoffice (`/backoffice`)
+
+Session cookie required; `401` without one, `403` when the role does not allow the route.
+
+| Method | Route                                                 | Roles          | Description                                                                          |
+| ------ | ----------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
+| GET    | `/backoffice/letters?status=new&limit=50&before=<id>` | admin, locutor | `{ letters[], counts: { new, read, played, rejected } }`, newest first               |
+| PATCH  | `/backoffice/letters/:id`                             | admin, locutor | `{ "status": "new" \| "read" \| "played" \| "rejected" }`                            |
+| GET    | `/backoffice/staff`                                   | admin          | `{ staff[] }`: pending requests, then active, then disabled                          |
+| PATCH  | `/backoffice/staff/:id`                               | admin          | `{ role?: "admin" \| "locutor", status?: "active" \| "disabled" }`. Not on yourself. |
+
+Disabling someone ends their sessions at once; role changes apply on their next request.
+
+## Admin (terminal, emergency)
 
 Header: `Authorization: Bearer <ADMIN_TOKEN>` (from `infra/.env.api`). Responses are
 `Cache-Control: no-store`.
@@ -49,20 +85,27 @@ slots).
 Environment variables (validated at startup in `apps/api/src/env.ts`; the process exits with a
 list of problems if anything is wrong):
 
-| Variable                      | Default                    | Production source                  | Notes                                        |
-| ----------------------------- | -------------------------- | ---------------------------------- | -------------------------------------------- |
-| `NODE_ENV`                    | `development`              | compose                            | `production` enforces https origins/URLs     |
-| `PORT` / `HOST`               | `3000` / `0.0.0.0`         | image                              |                                              |
-| `DATABASE_PATH`               | `./data/radio-tora.sqlite` | image (`/data/...`, Docker volume) |                                              |
-| `CORS_ORIGINS`                | `http://localhost:5173`    | compose                            | comma-separated, no `*` in production        |
-| `TRUST_PROXY`                 | `false`                    | compose (`true`)                   | read `X-Forwarded-For` only behind Caddy     |
-| `ADMIN_TOKEN`                 | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
-| `IP_HASH_SECRET`              | — (required)               | `.env.api`                         | ≥ 32 chars, not the example value            |
-| `AZURACAST_URL`               | empty                      | compose (`http://azuracast:8080`)  | http allowed only for internal hosts         |
-| `AZURACAST_STATION`           | `radio_tora`               | compose                            | letters, digits, `-`, `_` only               |
-| `STREAM_URL`                  | AzuraCast's `listen_url`   | compose                            | public stream URL listeners play             |
-| `NOW_PLAYING_INTERVAL_MS`     | `10000`                    | compose                            | 3 000–120 000                                |
-| `TIMEZONE`                    | `America/Sao_Paulo`        | compose                            |                                              |
-| `AUTODJ_NAME` / `AUTODJ_SHOW` | `AutoDJ` / `Tora Non-Stop` | compose                            | shown when nobody is live                    |
-| `DISCORD_WEBHOOK_URL`         | empty (off)                | `.env.api`                         | must be a `discord.com/api/webhooks/...` URL |
-| `LETTER_RETENTION_DAYS`       | `90`                       | compose                            | 1–365                                        |
+| Variable                      | Default                            | Production source                  | Notes                                             |
+| ----------------------------- | ---------------------------------- | ---------------------------------- | ------------------------------------------------- |
+| `NODE_ENV`                    | `development`                      | compose                            | `production` enforces https origins/URLs          |
+| `PORT` / `HOST`               | `3000` / `0.0.0.0`                 | image                              |                                                   |
+| `DATABASE_PATH`               | `./data/radio-tora.sqlite`         | image (`/data/...`, Docker volume) |                                                   |
+| `CORS_ORIGINS`                | `http://localhost:5173`            | compose                            | comma-separated, no `*` in production             |
+| `TRUST_PROXY`                 | `false`                            | compose (`true`)                   | read `X-Forwarded-For` only behind Caddy          |
+| `ADMIN_TOKEN`                 | — (required)                       | `.env.api`                         | ≥ 32 chars, not the example value                 |
+| `IP_HASH_SECRET`              | — (required)                       | `.env.api`                         | ≥ 32 chars, not the example value                 |
+| `AZURACAST_URL`               | empty                              | compose (`http://azuracast:8080`)  | http allowed only for internal hosts              |
+| `AZURACAST_STATION`           | `radio_tora`                       | compose                            | letters, digits, `-`, `_` only                    |
+| `STREAM_URL`                  | AzuraCast's `listen_url`           | compose                            | public stream URL listeners play                  |
+| `NOW_PLAYING_INTERVAL_MS`     | `10000`                            | compose                            | 3 000–120 000                                     |
+| `TIMEZONE`                    | `America/Sao_Paulo`                | compose                            |                                                   |
+| `AUTODJ_NAME` / `AUTODJ_SHOW` | `AutoDJ` / `Tora Non-Stop`         | compose                            | shown when nobody is live                         |
+| `DISCORD_WEBHOOK_URL`         | empty (off)                        | `.env.api`                         | must be a `discord.com/api/webhooks/...` URL      |
+| `LETTER_RETENTION_DAYS`       | `90`                               | compose                            | 1–365                                             |
+| `DISCORD_CLIENT_ID`           | empty (login off)                  | `.env.api`                         | Discord app → OAuth2 → Client ID                  |
+| `DISCORD_CLIENT_SECRET`       | empty                              | `.env.api`                         | required with the client id                       |
+| `BOOTSTRAP_ADMIN_DISCORD_IDS` | empty                              | `.env.api`                         | Discord user ids, always active admins            |
+| `PUBLIC_API_URL`              | `http://localhost:3000`            | compose                            | Discord redirect = `{this}/auth/discord/callback` |
+| `BACKOFFICE_URL`              | `http://localhost:5173/backoffice` | compose                            | its origin must be in `CORS_ORIGINS`              |
+| `SESSION_DAYS`                | `14`                               | compose                            | 1–30                                              |
+| `AUTH_DEV_LOGIN`              | `false`                            | never                              | development only; refused in production           |

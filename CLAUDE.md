@@ -36,10 +36,12 @@ Vercel (free)                        VPS in Brazil (São Paulo, Ubuntu 24.04, 4 
   to a private Discord channel (webhook).
 - **AzuraCast is the source of truth for the schedule.** Scheduled playlists (AutoDJ) and DJ
   slots are edited in the AzuraCast panel; the site only reads them. There is no schedule table.
-- **No login on the website** ("lean path"): the team reads letters in Discord and
-  broadcasts/schedules in AzuraCast, which has its own accounts.
-- **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Two screens: `/` (site)
-  and `/player` (pop-up to keep open next to the Habbo client).
+- **Backoffice** (`/backoffice`, team only): login with Discord (OAuth2, scope `identify`),
+  server-side sessions in SQLite (HttpOnly cookie). Roles: **admin** (whole site) and
+  **locutor** (letters only). New accounts are pending until an admin approves them.
+  Broadcasting and scheduling stay in AzuraCast, which has its own accounts.
+- **Website** (`apps/web`): React 19 + Vite + TanStack Query on Vercel. Screens: `/` (site),
+  `/player` (pop-up to keep open next to the Habbo client) and `/backoffice` (lazy-loaded chunk).
 - **Contracts** (`packages/shared`): Zod schemas and types used by both web and API. Any change
   to an API shape starts here.
 
@@ -61,20 +63,23 @@ apps/
         now-playing/      # cache + SSE
         schedule/         # AzuraCast schedule (5-min cache)
         letters/          # letters + discord.ts (webhook)
+        auth/             # Discord OAuth, sessions, roles (middleware.ts: requireStaff, requireOwnOrigin)
+        backoffice/       # /backoffice routes (letters for staff, access management for admins)
         team/  admin/  health/
     tests/                # bun test (app.request, in-memory SQLite)
     Dockerfile
   web/
     src/
-      api/                # client.ts (fetch + Zod validation), hooks.ts (TanStack Query + SSE)
+      api/                # client.ts (fetch + Zod validation), hooks.ts (public, TanStack Query + SSE),
+                          # backoffice.ts (team hooks; the only calls that send the session cookie)
       player/             # AudioProvider: a single <audio> for the whole site
       components/         # Window (Habbo window), NowPlayingCard, LetterForm, Blocks, ...
-      routes/             # Home (/) and PopupPlayer (/player)
+      routes/             # Home (/), PopupPlayer (/player), Backoffice (/backoffice, lazy)
       content/events.ts   # upcoming events (edit + push to publish)
       lib/                # config, safe storage, time
       styles/theme.css    # color tokens + all styles (A4 theme)
     vercel.json           # security headers (CSP etc.), /player rewrite, install/build commands
-packages/shared/src/      # schemas.ts (contracts), habbo.ts (nick rules, avatar URL)
+packages/shared/src/      # schemas.ts (public contracts), backoffice.ts (team contracts), habbo.ts
 infra/
   docker-compose.yml      # production API + Caddy (non-secret config lives here)
   caddy/Caddyfile         # HTTPS reverse proxy for api. and radio. (folder is mounted, not the file)
@@ -91,7 +96,8 @@ docs/                     # inventory, deployment, operations, local dev, securi
 - **Letter:** form → `POST /letters` → Zod validation (shared) → anti-abuse rules
   (`LettersService`) → SQLite → `DiscordNotifier` queue (if `DISCORD_WEBHOOK_URL` is set). A
   Discord failure never affects the sender. Cooldown: one letter per nick and per connection
-  (IP HMAC) every `LETTER_COOLDOWN_SECONDS` (5 min, in `packages/shared`); the site shows a countdown. Moderation via `/admin/letters` (token, from the terminal).
+  (IP HMAC) every `LETTER_COOLDOWN_SECONDS` (5 min, in `packages/shared`); the site shows a countdown. Moderation in the backoffice (`/backoffice/letters`); the
+  terminal `/admin/letters` stays for emergencies.
 - **Schedule:** `ScheduleService` reads `GET {AZURACAST_URL}/api/station/{station}/schedule`,
   caches it for 5 min and returns today's items in `America/Sao_Paulo`. The item on air names the
   show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ.
@@ -160,8 +166,11 @@ Details and rationale: [docs/security.md](docs/security.md). Summary:
 7. **Infra:** the API publishes no port (only Caddy reaches it); container non-root, read-only,
    no capabilities. AzuraCast internal ports blocked from outside (`DOCKER-USER`). SSH key-only,
    fail2ban, unattended upgrades.
-8. **Admin:** bearer token compared in constant time, rate-limited, failures logged; optionally
-   restricted by IP in the `Caddyfile`. No admin UI on the website.
+8. **Backoffice:** Discord login only (no passwords stored); session token random, stored only
+   hashed, cookie `HttpOnly` + `Secure` + `SameSite=Strict`; every change needs our `Origin`;
+   roles checked on the server on every request; nobody changes their own access; dev login
+   impossible in production. Terminal `ADMIN_TOKEN` routes remain for emergencies (constant-time
+   compare, rate-limited, failures logged).
 9. **Discord:** only the API calls the webhook; `allowed_mentions` empty and markdown/mentions
    escaped (no `@everyone` through letters); queued sends with timeouts.
 10. **Deploys:** the CI key can only run `deploy.sh`; the VPS identity is pinned; deploys only
@@ -174,5 +183,6 @@ If you touch any of the above, update `docs/security.md` and the tests.
 **Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
-**Decided for now:** no login on the website, no daily gift. Next ideas in
+**Next:** backoffice phase 2 (events and team managed there), then an audit log.
+**Decided for now:** no daily gift. Next ideas in
 [docs/roadmap.md](docs/roadmap.md).

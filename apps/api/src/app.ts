@@ -10,6 +10,12 @@ import { onError } from './lib/errors';
 import { logger } from './lib/logger';
 import { RateLimiter, rateLimit } from './lib/rate-limit';
 import { adminRoutes } from './modules/admin/routes';
+import { type DiscordOAuth, DiscordOAuthClient } from './modules/auth/discord-oauth';
+import { cookieNames, requireOwnOrigin } from './modules/auth/middleware';
+import { AuthRepository } from './modules/auth/repository';
+import { authRoutes } from './modules/auth/routes';
+import { AuthService } from './modules/auth/service';
+import { backofficeRoutes } from './modules/backoffice/routes';
 import { healthRoutes } from './modules/health/routes';
 import { DiscordNotifier, type LetterNotifier } from './modules/letters/discord';
 import { LettersRepository } from './modules/letters/repository';
@@ -30,10 +36,19 @@ export type AppDeps = {
   nowPlaying?: NowPlayingService;
   schedule?: ScheduleService;
   notifier?: LetterNotifier;
+  /** Tests inject a fake Discord; production builds the real client from the env. */
+  discordOAuth?: DiscordOAuth;
 };
 
 /** Builds the application. Kept apart from the server so tests can use it. */
-export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, notifier }: AppDeps) {
+export function createApp({
+  env,
+  db,
+  nowPlaying,
+  schedule: scheduleOverride,
+  notifier,
+  discordOAuth,
+}: AppDeps) {
   const schedule =
     scheduleOverride ??
     new ScheduleService({
@@ -48,6 +63,22 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
     notifier ??
     (env.DISCORD_WEBHOOK_URL ? new DiscordNotifier(env.DISCORD_WEBHOOK_URL) : undefined);
   const lettersService = new LettersService(letters, discord);
+  const authRepo = new AuthRepository(db);
+  const auth = new AuthService(authRepo, {
+    bootstrapAdminIds: env.BOOTSTRAP_ADMIN_DISCORD_IDS,
+    sessionDays: env.SESSION_DAYS,
+  });
+  const oauth =
+    discordOAuth ??
+    (env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
+      ? new DiscordOAuthClient({
+          clientId: env.DISCORD_CLIENT_ID,
+          clientSecret: env.DISCORD_CLIENT_SECRET,
+          redirectUri: `${env.PUBLIC_API_URL}/auth/discord/callback`,
+        })
+      : undefined);
+  const secureCookies = env.NODE_ENV === 'production';
+  const cookies = cookieNames(secureCookies);
   const np =
     nowPlaying ??
     new NowPlayingService(
@@ -70,6 +101,8 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
     letters: new RateLimiter(10 * MINUTE, 3),
     lettersDaily: new RateLimiter(24 * 60 * MINUTE, 20),
     admin: new RateLimiter(MINUTE, 30),
+    auth: new RateLimiter(10 * MINUTE, 30),
+    backoffice: new RateLimiter(MINUTE, 120),
   };
 
   const app = new Hono();
@@ -104,7 +137,8 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
       origin: (origin) => (env.CORS_ORIGINS.includes(origin) ? origin : null),
       allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization'],
-      credentials: false,
+      // The backoffice sends its session cookie; only the exact origins above may do that.
+      credentials: true,
       maxAge: 600,
     }),
   );
@@ -123,6 +157,25 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
   );
   app.route('/letters', lettersRoutes({ service: lettersService, ipHashOf }));
 
+  app.use('/auth/*', rateLimit(limiters.auth, ipOf));
+  app.use('/auth/*', requireOwnOrigin(env.CORS_ORIGINS));
+  app.route(
+    '/auth',
+    authRoutes({
+      auth,
+      repo: authRepo,
+      discord: oauth,
+      secure: secureCookies,
+      sessionDays: env.SESSION_DAYS,
+      backofficeUrl: env.BACKOFFICE_URL,
+      devLogin: env.NODE_ENV === 'development' && env.AUTH_DEV_LOGIN,
+    }),
+  );
+
+  app.use('/backoffice/*', rateLimit(limiters.backoffice, ipOf));
+  app.use('/backoffice/*', requireOwnOrigin(env.CORS_ORIGINS));
+  app.route('/backoffice', backofficeRoutes({ auth, letters, sessionCookie: cookies.session }));
+
   app.use('/admin/*', rateLimit(limiters.admin, ipOf));
   app.use('/admin/*', requireAdmin(env.ADMIN_TOKEN, ipHashOf));
   app.route('/admin', adminRoutes({ letters, team }));
@@ -132,5 +185,5 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
     for (const l of Object.values(limiters)) l.stop();
   };
 
-  return { app, nowPlaying: np, letters, schedule, discord, shutdown };
+  return { app, nowPlaying: np, letters, authRepo, schedule, discord, shutdown };
 }

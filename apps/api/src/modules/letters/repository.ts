@@ -1,4 +1,4 @@
-import type { Letter, LetterStatus } from '@radio-tora/shared';
+import { type Letter, type LetterStatus, letterStatusSchema } from '@radio-tora/shared';
 import type { DB } from '../../db/client';
 
 type Row = {
@@ -74,6 +74,21 @@ export class LettersRepository {
       .query('UPDATE letters SET status = $status WHERE id = $id')
       .run({ id, status });
     return res.changes > 0;
+  }
+
+  /** Number of letters per status (every status present, 0 when empty). */
+  countsByStatus(): Record<LetterStatus, number> {
+    const counts = Object.fromEntries(letterStatusSchema.options.map((s) => [s, 0])) as Record<
+      LetterStatus,
+      number
+    >;
+    const rows = this.db
+      .query<{ status: LetterStatus; n: number }, []>(
+        'SELECT status, COUNT(*) AS n FROM letters GROUP BY status',
+      )
+      .all();
+    for (const r of rows) counts[r.status] = r.n;
+    return counts;
   }
 
   /** Deletes old letters (data minimization). */

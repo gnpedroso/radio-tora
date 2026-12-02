@@ -42,6 +42,17 @@ off-air and the schedule is empty.
 `bun --watch` restarts the API when **code** changes, not when `.env` changes: stop
 (`Ctrl+C`) and run `bun run dev` again after editing `.env`.
 
+## Backoffice locally
+
+Open http://localhost:5173/backoffice. Without a Discord app, use the test login: add
+`AUTH_DEV_LOGIN=true` to `apps/api/.env` and restart `bun run dev`; the login screen then shows
+links to enter as **admin**, **locutor** or a **pending** request (fake accounts in your local
+database). The API refuses to start in production with this flag.
+
+To test the real Discord login locally, create a separate Discord app (or add the redirect
+`http://localhost:3000/auth/discord/callback` to a test app) and fill `DISCORD_CLIENT_ID`,
+`DISCORD_CLIENT_SECRET` and `BOOTSTRAP_ADMIN_DISCORD_IDS` in `apps/api/.env`.
+
 ## How the dev servers work
 
 `bun run dev` (root) runs `bun run --filter '@radio-tora/api' --filter '@radio-tora/web' dev`:

@@ -66,9 +66,82 @@ const schema = z
           .optional(),
       ),
     LETTER_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+
+    // ---------- Backoffice (Discord login) ----------
+    // Empty DISCORD_CLIENT_ID = backoffice login disabled.
+    DISCORD_CLIENT_ID: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined)
+      .pipe(
+        z
+          .string()
+          .regex(/^\d{5,25}$/, 'Use the Application ID from Discord')
+          .optional(),
+      ),
+    DISCORD_CLIENT_SECRET: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    /** Public URL of this API (Discord redirects to {PUBLIC_API_URL}/auth/discord/callback). */
+    PUBLIC_API_URL: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((v) => v.replace(/\/$/, ''))
+      .pipe(z.url()),
+    /** Where people land after logging in. */
+    BACKOFFICE_URL: z
+      .string()
+      .default('http://localhost:5173/backoffice')
+      .transform((v) => v.replace(/\/$/, ''))
+      .pipe(z.url()),
+    /** Discord user ids that are always active admins (first access and recovery). */
+    BOOTSTRAP_ADMIN_DISCORD_IDS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string().regex(/^\d{5,25}$/, 'Discord user ids are numbers'))),
+    SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(14),
+    /** Development only: /auth/dev/login?as=admin|locutor|pending without Discord. */
+    AUTH_DEV_LOGIN: bool,
   })
   .superRefine((env, ctx) => {
+    if (
+      env.DISCORD_CLIENT_ID &&
+      (!env.DISCORD_CLIENT_SECRET || env.DISCORD_CLIENT_SECRET.length < 16)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DISCORD_CLIENT_SECRET'],
+        message: 'Required when DISCORD_CLIENT_ID is set (Discord app > OAuth2 > Client Secret)',
+      });
+    }
+    const backofficeOn = !!env.DISCORD_CLIENT_ID || env.AUTH_DEV_LOGIN;
+    if (backofficeOn && !env.CORS_ORIGINS.includes(new URL(env.BACKOFFICE_URL).origin)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BACKOFFICE_URL'],
+        message: 'Its origin must be listed in CORS_ORIGINS',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
+    if (env.AUTH_DEV_LOGIN) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_DEV_LOGIN'],
+        message: 'Never enable the development login in production',
+      });
+    }
+    for (const key of ['PUBLIC_API_URL', 'BACKOFFICE_URL'] as const) {
+      if (backofficeOn && !env[key].startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'In production use https://' });
+      }
+    }
     for (const key of ['AZURACAST_URL', 'STREAM_URL'] as const) {
       const value = env[key];
       // Exception: internal call on the VPS itself (API -> AzuraCast over the Docker network).

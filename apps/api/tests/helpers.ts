@@ -6,7 +6,7 @@ export const ADMIN = 'a'.repeat(64);
 
 export function setup(
   overrides: Record<string, string> = {},
-  deps: Pick<AppDeps, 'notifier' | 'schedule'> = {},
+  deps: Pick<AppDeps, 'notifier' | 'schedule' | 'discordOAuth'> = {},
 ) {
   const env = loadEnv({
     NODE_ENV: 'test',

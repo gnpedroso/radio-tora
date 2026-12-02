@@ -12,7 +12,7 @@ services:
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
-    # Secrets (ADMIN_TOKEN, IP_HASH_SECRET, DISCORD_WEBHOOK_URL) live only on the VPS, in .env.api.
+    # Secrets (ADMIN_TOKEN, IP_HASH_SECRET, Discord webhook and login app) live only on the VPS, in .env.api.
     env_file: .env.api
     # Non-secret configuration lives here, in git: change it with a commit and
     # the automatic deploy applies it. These values override .env.api.
@@ -28,6 +28,10 @@ services:
       AUTODJ_NAME: AutoDJ
       AUTODJ_SHOW: Tora Non-Stop
       LETTER_RETENTION_DAYS: "90"
+      # Backoffice (Discord login). The Discord app credentials are secrets: .env.api.
+      PUBLIC_API_URL: https://api.radiotora.com.br
+      BACKOFFICE_URL: https://www.radiotora.com.br/backoffice
+      SESSION_DAYS: "14"
     volumes:
       - api-data:/data
     networks: [internal, azuracast]

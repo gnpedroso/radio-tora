@@ -51,4 +51,33 @@ export const migrations: { id: number; name: string; sql: string }[] = [
     // Cooldown between letters looks up the latest letter per connection (IP HMAC).
     sql: 'CREATE INDEX IF NOT EXISTS idx_letters_ip ON letters (ip_hash, created_at);',
   },
+  {
+    id: 4,
+    name: 'backoffice_staff_sessions',
+    // Team accounts (Discord login) and server-side sessions (only a hash of the token is kept).
+    sql: `
+      CREATE TABLE staff (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id     TEXT    NOT NULL UNIQUE,
+        name           TEXT    NOT NULL,
+        avatar_hash    TEXT,
+        role           TEXT    CHECK (role IN ('admin','locutor')),
+        status         TEXT    NOT NULL DEFAULT 'pending'
+                       CHECK (status IN ('pending','active','disabled')),
+        created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        last_login_at  TEXT,
+        CHECK (status != 'active' OR role IS NOT NULL)
+      );
+      CREATE INDEX idx_staff_status ON staff (status, created_at);
+
+      CREATE TABLE sessions (
+        token_hash  TEXT    PRIMARY KEY,
+        staff_id    INTEGER NOT NULL REFERENCES staff (id) ON DELETE CASCADE,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        expires_at  TEXT    NOT NULL
+      );
+      CREATE INDEX idx_sessions_staff   ON sessions (staff_id);
+      CREATE INDEX idx_sessions_expires ON sessions (expires_at);
+    `,
+  },
 ];

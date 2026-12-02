@@ -116,17 +116,54 @@ public). Rotating `IP_HASH_SECRET` only resets the anti-abuse history.
 4. Logs show `discord_enabled` on start. If the URL leaks, delete the webhook in Discord and
    create a new one.
 
+### Rotate the Discord login secret
+
+Discord Developer Portal → your app → **OAuth2** → **Reset Secret**. Put the new value in
+`DISCORD_CLIENT_SECRET=` in `infra/.env.api`, then `docker compose up -d`. Sessions stay valid.
+
 ### If a secret leaks
 
 | Leaked                                  | Do                                                                                                       |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `ADMIN_TOKEN`                           | Rotate (above); review `/admin/letters` and the team list                                                |
 | Discord webhook                         | Delete it in Discord, create a new one, update `.env.api`                                                |
+| `DISCORD_CLIENT_SECRET`                 | Reset it (above), then [end every session](#end-every-backoffice-session)                                |
 | CI deploy key (`VPS_SSH_KEY`)           | Remove its line from `~/.ssh/authorized_keys`, redo [deployment §10](deployment.md#10-automatic-deploys) |
 | VPS deploy key (`~/.ssh/github_deploy`) | Delete it in GitHub → Deploy keys, create a new one                                                      |
 | Operator key `~/.ssh/radio_tora`        | Log in from the Hostinger console, replace the key in `/home/tora/.ssh/authorized_keys`                  |
 
-## Moderation
+## Backoffice
+
+`https://www.radiotora.com.br/backoffice`. Login with Discord. **Admin**: letters, access
+management (and later events and team). **Locutor**: letters only.
+
+### Give someone access
+
+1. The person opens the backoffice and clicks **Entrar com Discord**. They see "Pedido enviado".
+2. An admin opens **Acessos** → **Pedidos de acesso** → **Liberar como Locutor** (or Admin).
+3. The person clicks **Entrar com Discord** again.
+
+### Remove access or change a role
+
+**Acessos** → **Remover acesso** (ends their sessions at once) or **Tornar Admin / Tornar
+Locutor** (applies on their next click). Nobody can change their own access.
+
+### Lost admin access
+
+Ids in `BOOTSTRAP_ADMIN_DISCORD_IDS` (`infra/.env.api`) are always admins. Add the owner's Discord
+user id there (Discord → Settings → Advanced → Developer Mode; right-click your name → Copy User
+ID), run `docker compose up -d`, and log in again.
+
+### End every backoffice session
+
+```bash
+cd ~/radio-tora/infra
+docker compose exec api bun -e "const {Database}=require('bun:sqlite');console.log(new Database('/data/radio-tora.sqlite').query('DELETE FROM sessions').run().changes)"
+```
+
+## Moderation from the terminal (emergency)
+
+The backoffice is the normal way. Without it:
 
 ```bash
 TOKEN=$(grep ^ADMIN_TOKEN ~/radio-tora/infra/.env.api | cut -d= -f2)

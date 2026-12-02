@@ -291,6 +291,9 @@ img.pixel {
 .btn-verde {
   background: var(--verde);
 }
+.btn-cinza {
+  background: #4a4a4a;
+}
 .btn-grande {
   font-size: 22px;
   padding: 10px 26px;
@@ -590,6 +593,14 @@ form.cartinha input {
   gap: 12px;
   padding: 6px 16px 18px;
 }
+/* Loading / empty / error messages span the whole grid instead of one column. */
+.grade-prog > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
 .slot {
   background: var(--linha);
   padding: 12px;
@@ -743,5 +754,188 @@ body.sem-natal .topo {
   }
   .musica {
     font-size: 26px;
+  }
+}
+
+/* ---------- backoffice (/backoffice) ---------- */
+.bo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.bo-msg {
+  color: #fff;
+  text-align: center;
+}
+.bo-login {
+  max-width: 560px;
+  width: 100%;
+  margin: 24px auto 0;
+}
+.bo-login-in {
+  padding: 8px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--texto-suave);
+}
+.bo-login-in p {
+  margin: 0;
+}
+.bo-login-in .btn {
+  text-decoration: none;
+  color: #fff;
+}
+.bo-ok {
+  color: #b9f0a8;
+}
+.bo-dev {
+  font-size: 12px;
+}
+.bo-dev a {
+  color: var(--ouro);
+}
+.bo-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+}
+.bo-user img {
+  border-radius: 50%;
+}
+.btn.bo-mini {
+  font-size: 13px;
+  padding: 6px 10px;
+  color: #fff;
+}
+.bo-tabs,
+.bo-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bo-tab {
+  background: #2b2b2b;
+  color: var(--cinza);
+  border: 2px solid #4a4a4a;
+  padding: 6px 12px;
+  font-family: var(--pixel);
+  font-size: 14px;
+  cursor: pointer;
+}
+.bo-tab.ativo {
+  background: var(--vermelho);
+  border-color: #fff;
+  color: #fff;
+}
+.bo-tabs .bo-tab {
+  font-size: 16px;
+  padding: 8px 18px;
+}
+.bo-lista {
+  padding: 6px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.bo-lista > p {
+  margin: 0;
+}
+.bo-carta,
+.bo-pessoa {
+  background: var(--linha);
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.bo-carta-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bo-carta-txt p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bo-carta-topo {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.bo-carta-topo b {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 16px;
+  color: #fff;
+}
+.bo-carta-topo time {
+  font-size: 12px;
+  color: var(--cinza);
+}
+.bo-musica {
+  color: var(--ouro);
+  font-size: 14px;
+}
+.bo-recado {
+  color: var(--texto-suave);
+}
+.bo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  max-width: 340px;
+}
+.bo-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bo-grupo h3 {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: 15px;
+  color: #fff;
+}
+.bo-pessoa img,
+.bo-sem-foto {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.bo-sem-foto {
+  background: var(--verde);
+}
+@media (max-width: 720px) {
+  .bo .janela-cab {
+    flex-wrap: wrap;
+  }
+  .bo .janela-cab > .bo-filtros {
+    width: 100%;
+  }
+  .bo-filtros .bo-tab {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .bo-carta,
+  .bo-pessoa {
+    flex-wrap: wrap;
+  }
+  .bo-acoes {
+    max-width: none;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .bo-user span {
+    display: none;
   }
 }

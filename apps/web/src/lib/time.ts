@@ -18,6 +18,24 @@ export function formatEventDate(iso: string): { day: string; weekday: string } {
   return { day: `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`, weekday };
 }
 
+/** "agora", "há 5 min", "há 2 h", or "03/12 às 20:15" (Brasília) for older items. */
+export function formatLetterTime(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return 'agora';
+  if (minutes < 60) return `há ${minutes} min`;
+  if (minutes < 12 * 60) return `há ${Math.floor(minutes / 60)} h`;
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('day')}/${get('month')} às ${get('hour')}:${get('minute')}`;
+}
+
 /** "4:05" for a number of seconds. */
 export function formatCountdown(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
