@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { LETTER_COOLDOWN_SECONDS } from '@radio-tora/shared';
 import { ADMIN, freshIp, postLetter, setup } from './helpers';
 
 let ctx: ReturnType<typeof setup>;
@@ -45,18 +46,13 @@ describe('POST /letters', () => {
     expect((await postLetter(ctx.app, valid)).status).toBe(409);
   });
 
-  test('limits 3 letters per IP every 10 minutes', async () => {
+  test('flood guard: at most 3 requests per IP every 10 minutes', async () => {
     ctx = setup();
     const ip = freshIp();
-    for (let i = 0; i < 3; i++) {
-      const res = await postLetter(
-        ctx.app,
-        { ...valid, nick: `nick${i}`, song: `Música ${i}` },
-        ip,
-      );
-      expect(res.status).toBe(201);
-    }
-    const blocked = await postLetter(ctx.app, { ...valid, nick: 'outro', song: 'Outra' }, ip);
+    // Honeypot requests store nothing (no cooldown), so only the IP limiter applies.
+    const bot = { ...valid, website: 'spam' };
+    for (let i = 0; i < 3; i++) expect((await postLetter(ctx.app, bot, ip)).status).toBe(201);
+    const blocked = await postLetter(ctx.app, bot, ip);
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get('retry-after')).toBeTruthy();
   });
@@ -85,18 +81,41 @@ describe('POST /letters', () => {
   });
 });
 
-describe('ranking', () => {
-  test('counts letters per nick and ignores rejected ones', async () => {
+describe('letter cooldown', () => {
+  test('same nick must wait, even from another connection', async () => {
     ctx = setup();
-    await postLetter(ctx.app, { nick: 'Ana', song: 'Música A' });
-    await postLetter(ctx.app, { nick: 'ana', song: 'Música B' });
-    await postLetter(ctx.app, { nick: 'Bia', song: 'Música C' });
-    const bia = ctx.letters.list({ limit: 10 }).find((l) => l.nick === 'Bia');
-    if (bia) ctx.letters.setStatus(bia.id, 'rejected');
-    const res = await ctx.app.request('/ranking');
-    const body = (await res.json()) as { entries: { nick: string; letters: number }[] };
-    expect(body.entries).toHaveLength(1);
-    expect(body.entries[0]?.letters).toBe(2);
+    expect((await postLetter(ctx.app, valid)).status).toBe(201);
+    const again = await postLetter(ctx.app, { ...valid, nick: 'LENHADOR-01', song: 'Outra' });
+    expect(again.status).toBe(429);
+    const retry = Number(again.headers.get('retry-after'));
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThanOrEqual(LETTER_COOLDOWN_SECONDS);
+    const body = (await again.json()) as { error: string; retryAfter: number };
+    expect(body.retryAfter).toBe(retry);
+    expect(body.error).toContain('Calma, lenhador');
+  });
+
+  test('same connection must wait, even with another nick', async () => {
+    ctx = setup();
+    const ip = freshIp();
+    expect((await postLetter(ctx.app, valid, ip)).status).toBe(201);
+    const other = await postLetter(ctx.app, { nick: 'Outro', song: 'Outra' }, ip);
+    expect(other.status).toBe(429);
+  });
+
+  test('allows a new letter after the cooldown', async () => {
+    ctx = setup();
+    expect((await postLetter(ctx.app, valid)).status).toBe(201);
+    const past = new Date(Date.now() - (LETTER_COOLDOWN_SECONDS + 1) * 1000).toISOString();
+    ctx.db.query('UPDATE letters SET created_at = $past').run({ past });
+    const next = await postLetter(ctx.app, { ...valid, song: 'Outra música' });
+    expect(next.status).toBe(201);
+  });
+
+  test('other people are not affected', async () => {
+    ctx = setup();
+    expect((await postLetter(ctx.app, valid)).status).toBe(201);
+    expect((await postLetter(ctx.app, { nick: 'Vizinho', song: 'Outra' })).status).toBe(201);
   });
 });
 

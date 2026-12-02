@@ -7,7 +7,7 @@ listed here, update this file, [CLAUDE.md](../CLAUDE.md) and the tests.
 
 | Risk                                          | Defense                                                                                                                                                                                                                                                                | Where                                                                               |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Letter ("cartinha") spam/flood                | 3 per IP every 10 min, 20 per IP per day, 5 per nick per hour, same song blocked for 6 h, honeypot field, links forbidden in song and message                                                                                                                          | `lib/rate-limit.ts`, `modules/letters/service.ts`, `packages/shared/src/schemas.ts` |
+| Letter ("cartinha") spam/flood                | one letter per nick and per connection every 5 min (countdown on the site), 3 requests per IP every 10 min, 20 per IP per day, same song blocked for 6 h, honeypot field, links forbidden in song and message                                                          | `lib/rate-limit.ts`, `modules/letters/service.ts`, `packages/shared/src/schemas.ts` |
 | Request floods                                | 600 req/min per IP (high on purpose: Brazilian CGNAT puts many homes behind one IP); SSE connection caps (20 per IP, 500 total; above that clients fall back to 15 s polling)                                                                                          | `app.ts`, `modules/now-playing/routes.ts`                                           |
 | XSS through nick/message                      | Nick limited to an allow-list of characters; control and invisible characters stripped; React escapes output; `dangerouslySetInnerHTML` banned by the linter; CSP `script-src 'self'`                                                                                  | `packages/shared`, `biome.json`, `apps/web/vercel.json`                             |
 | SQL injection                                 | Every query uses named parameters; no string concatenation                                                                                                                                                                                                             | `modules/*/repository.ts`                                                           |
@@ -61,7 +61,7 @@ Incident response (leaked token, webhook, keys): see
 ## Known limitations
 
 - Letter nicks are **not verified**: anyone can send a letter using someone else's nick. The
-  "Ajudantes" ranking is just for fun. If it ever needs to be trustworthy, verify nicks through a
+  nick-based features are just for fun. If one ever needs to be trustworthy, verify nicks through a
   code placed in the Habbo profile motto.
 - Rate limits are in memory and reset when the API restarts. Acceptable with a single instance.
 - A failed deploy leaves the new (unhealthy) API container running; fix forward by reverting the

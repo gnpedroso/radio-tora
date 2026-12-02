@@ -61,7 +61,7 @@ apps/
         now-playing/      # cache + SSE
         schedule/         # AzuraCast schedule (5-min cache)
         letters/          # letters + discord.ts (webhook)
-        team/  ranking/  admin/  health/
+        team/  admin/  health/
     tests/                # bun test (app.request, in-memory SQLite)
     Dockerfile
   web/
@@ -70,6 +70,7 @@ apps/
       player/             # AudioProvider: a single <audio> for the whole site
       components/         # Window (Habbo window), NowPlayingCard, LetterForm, Blocks, ...
       routes/             # Home (/) and PopupPlayer (/player)
+      content/events.ts   # upcoming events (edit + push to publish)
       lib/                # config, safe storage, time
       styles/theme.css    # color tokens + all styles (A4 theme)
     vercel.json           # security headers (CSP etc.), /player rewrite, install/build commands
@@ -89,8 +90,8 @@ docs/                     # inventory, deployment, operations, local dev, securi
   opens `EventSource(/now-playing/stream)`; if that fails it polls `/now-playing` every 15 s.
 - **Letter:** form → `POST /letters` → Zod validation (shared) → anti-abuse rules
   (`LettersService`) → SQLite → `DiscordNotifier` queue (if `DISCORD_WEBHOOK_URL` is set). A
-  Discord failure never affects the sender. "Ajudantes" ranking = letters per nick in the last 30
-  days, excluding rejected ones. Moderation via `/admin/letters` (token, from the terminal).
+  Discord failure never affects the sender. Cooldown: one letter per nick and per connection
+  (IP HMAC) every `LETTER_COOLDOWN_SECONDS` (5 min, in `packages/shared`); the site shows a countdown. Moderation via `/admin/letters` (token, from the terminal).
 - **Schedule:** `ScheduleService` reads `GET {AZURACAST_URL}/api/station/{station}/schedule`,
   caches it for 5 min and returns today's items in `America/Sao_Paulo`. The item on air names the
   show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ.
@@ -170,7 +171,7 @@ If you touch any of the above, update `docs/security.md` and the tests.
 
 ## Status
 
-**Done:** A4 website, live player + pop-up, letters (database + Discord), ranking, schedule from
+**Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
 **Decided for now:** no login on the website, no daily gift. Next ideas in

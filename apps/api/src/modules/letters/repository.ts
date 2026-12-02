@@ -1,4 +1,4 @@
-import type { Letter, LetterStatus, RankingEntry } from '@radio-tora/shared';
+import type { Letter, LetterStatus } from '@radio-tora/shared';
 import type { DB } from '../../db/client';
 
 type Row = {
@@ -36,14 +36,15 @@ export class LettersRepository {
     return toLetter(row);
   }
 
-  countByNickSince(nick: string, sinceMs: number): number {
-    return (
-      this.db
-        .query<{ n: number }, { nick: string; since: string }>(
-          'SELECT COUNT(*) AS n FROM letters WHERE nick = $nick COLLATE NOCASE AND created_at >= $since',
-        )
-        .get({ nick, since: isoAgo(sinceMs) })?.n ?? 0
-    );
+  /** Time of the latest letter from this nick (any case) or this connection, if any. */
+  lastCreatedAt(nick: string, ipHash: string): Date | null {
+    const row = this.db
+      .query<{ last: string | null }, { nick: string; ipHash: string }>(
+        `SELECT MAX(created_at) AS last FROM letters
+         WHERE nick = $nick COLLATE NOCASE OR ip_hash = $ipHash`,
+      )
+      .get({ nick, ipHash });
+    return row?.last ? new Date(row.last) : null;
   }
 
   existsDuplicate(nick: string, song: string, sinceMs: number): boolean {
@@ -73,18 +74,6 @@ export class LettersRepository {
       .query('UPDATE letters SET status = $status WHERE id = $id')
       .run({ id, status });
     return res.changes > 0;
-  }
-
-  ranking(sinceMs: number, limit: number): RankingEntry[] {
-    return this.db
-      .query<RankingEntry, { since: string; limit: number }>(
-        `SELECT nick, COUNT(*) AS letters FROM letters
-         WHERE created_at >= $since AND status != 'rejected'
-         GROUP BY nick COLLATE NOCASE
-         ORDER BY letters DESC, MIN(created_at) ASC
-         LIMIT $limit`,
-      )
-      .all({ since: isoAgo(sinceMs), limit });
   }
 
   /** Deletes old letters (data minimization). */

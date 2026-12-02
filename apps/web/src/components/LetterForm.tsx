@@ -1,16 +1,53 @@
-import { HABBO_NICK_REGEX, LIMITS } from '@radio-tora/shared';
-import { type FormEvent, useState } from 'react';
+import { HABBO_NICK_REGEX, LETTER_COOLDOWN_SECONDS, LIMITS } from '@radio-tora/shared';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ApiError } from '../api/client';
 import { useSendLetter } from '../api/hooks';
 import { storage } from '../lib/storage';
+import { formatCountdown } from '../lib/time';
 
 const NICK_KEY = 'radiotora:nick';
+const NEXT_KEY = 'radiotora:next-letter-at';
+
+/** Timestamp (ms) when the next letter is allowed, remembered across reloads. */
+function readNextAt(): number {
+  const value = Number(storage.get(NEXT_KEY));
+  return Number.isFinite(value) ? value : 0;
+}
+
+/** Seconds left until the next letter; ticks every second while waiting. */
+function useCooldown() {
+  const [nextAt, setNextAt] = useState(readNextAt);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (nextAt <= Date.now()) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= nextAt) window.clearInterval(id);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [nextAt]);
+
+  const start = (seconds: number) => {
+    const at = Date.now() + seconds * 1000;
+    storage.set(NEXT_KEY, String(at));
+    setNow(Date.now());
+    setNextAt(at);
+  };
+
+  return { secondsLeft: Math.max(0, Math.ceil((nextAt - now) / 1000)), start };
+}
 
 export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
   const send = useSendLetter();
+  const cooldown = useCooldown();
   const [error, setError] = useState<string | null>(null);
+  const waiting = cooldown.secondsLeft > 0;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (waiting) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const nick = String(data.get('nick') ?? '').trim();
@@ -26,11 +63,15 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
     try {
       await send.mutateAsync({ nick, song, message, website });
       storage.set(NICK_KEY, nick);
+      cooldown.start(LETTER_COOLDOWN_SECONDS);
       form.reset();
       const nickInput = form.elements.namedItem('nick');
       if (nickInput instanceof HTMLInputElement) nickInput.value = nick;
       onSent('Cartinha entregue! Fica de ouvido na rádio.');
     } catch (err) {
+      if (err instanceof ApiError && err.status === 429 && err.retryAfter) {
+        cooldown.start(err.retryAfter);
+      }
       setError(err instanceof Error ? err.message : 'Não deu pra enviar agora.');
     }
   }
@@ -67,13 +108,23 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
         Site
         <input name="website" tabIndex={-1} autoComplete="off" />
       </label>
-      {error && (
+      {error && !waiting && (
         <p className="aviso" role="alert">
           {error}
         </p>
       )}
-      <button className="btn btn-vermelho px" type="submit" disabled={send.isPending}>
-        {send.isPending ? 'Embrulhando…' : 'Enviar cartinha'}
+      {waiting && (
+        <p className="aviso" role="status">
+          O locutor já recebeu sua cartinha. Dá pra mandar outra em{' '}
+          {formatCountdown(cooldown.secondsLeft)}.
+        </p>
+      )}
+      <button className="btn btn-vermelho px" type="submit" disabled={send.isPending || waiting}>
+        {send.isPending
+          ? 'Embrulhando…'
+          : waiting
+            ? `Próxima em ${formatCountdown(cooldown.secondsLeft)}`
+            : 'Enviar cartinha'}
       </button>
     </form>
   );

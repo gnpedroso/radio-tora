@@ -1,6 +1,7 @@
-import { useRanking, useScheduleToday, useTeam } from '../api/hooks';
+import { useScheduleToday, useTeam } from '../api/hooks';
+import { events } from '../content/events';
 import { config } from '../lib/config';
-import { daysUntil } from '../lib/time';
+import { daysUntil, formatEventDate, todayIso } from '../lib/time';
 import { HabboAvatar } from './HabboAvatar';
 import { Window } from './Window';
 
@@ -8,7 +9,7 @@ export function ChristmasCountdown() {
   const { month, day } = config.christmasDate;
   const days = daysUntil(month, day, config.timeZone);
   return (
-    <Window title="CONTAGEM PRO NATAL" subtitle="Programação especial até 25/12">
+    <Window title="CONTAGEM PRO NATAL" subtitle="Até 25/12">
       <div className="contagem">
         <div className="dias px">
           <b>{days}</b>
@@ -19,8 +20,8 @@ export function ChristmasCountdown() {
             <strong>Feliz Natal, lenhadores!</strong>
           ) : (
             <>
-              Toda noite às 20h: <strong>Fogueira Natalina</strong> com pedidos ao vivo e brindes no
-              quarto.
+              Aquece a serra que o Natal tá chegando! Manda sua <strong>cartinha</strong> e pede
+              aquela música pra embalar a carpintaria.
             </>
           )}
         </p>
@@ -29,24 +30,34 @@ export function ChristmasCountdown() {
   );
 }
 
-export function Helpers() {
-  const { data, isLoading } = useRanking();
-  const entries = data?.entries ?? [];
+export function UpcomingEvents() {
+  const today = todayIso(config.timeZone);
+  const upcoming = events
+    .filter((e) => e.date >= today)
+    .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`));
   return (
-    <Window title="AJUDANTES DA RÁDIO" subtitle="Quem mais mandou cartinhas (30 dias)">
-      <ol className="lista">
-        {isLoading && <li className="dim">Carregando…</li>}
-        {!isLoading && entries.length === 0 && (
-          <li className="dim">Seja o primeiro a mandar uma cartinha!</li>
-        )}
-        {entries.map((e, i) => (
-          <li key={e.nick}>
-            <span className="pos">{i + 1}</span>
-            <span className="grow">{e.nick}</span>
-            <span className="dim">{e.letters}</span>
-          </li>
-        ))}
-      </ol>
+    <Window id="eventos" title="PRÓXIMOS EVENTOS" subtitle="Anota na agenda, lenhador">
+      <ul className="eventos">
+        {upcoming.length === 0 && <li className="dim">Nenhum evento marcado por enquanto.</li>}
+        {upcoming.map((e) => {
+          const { day, weekday } = formatEventDate(e.date);
+          return (
+            <li key={`${e.date}-${e.title}`} className="evento">
+              <span className="evento-data px">
+                <b>{day}</b>
+                <span>{weekday}</span>
+              </span>
+              <span className="grow-wrap">
+                <b>{e.title}</b>
+                {e.details && <small>{e.details}</small>}
+                <small className="evento-hora">
+                  {e.time ? `${e.time} · horário de Brasília` : 'Horário a confirmar'}
+                </small>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </Window>
   );
 }

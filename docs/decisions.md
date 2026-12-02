@@ -138,3 +138,19 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
 
 - **Decision:** all documentation, configuration comments, scripts and code comments in English.
   Website text and API error messages stay in Brazilian Portuguese (they are for listeners).
+
+### D22. Letter cooldown instead of a ranking
+
+- **Decision:** one letter per nick and per connection (IP HMAC) every 5 minutes, with a
+  countdown on the site; the "Ajudantes" ranking (`GET /ranking`) was removed.
+- **Considered:** keeping the ranking with stricter limits.
+- **Why:** a ranking rewards sending many letters, which invites flooding; the cooldown keeps
+  requests readable for the DJ. The per-connection rule stops nick switching; 5 minutes keeps
+  CGNAT collisions harmless.
+
+### D23. Upcoming events as a file in the website
+
+- **Decision:** events live in `apps/web/src/content/events.ts`; publishing one is a commit to
+  `main`. Past events hide themselves.
+- **Considered:** an events table with an admin route.
+- **Why:** few events per month, no admin UI on the site; a file is the simplest safe option.

@@ -1,4 +1,4 @@
-import { type Letter, letterInputSchema } from '@radio-tora/shared';
+import { LETTER_COOLDOWN_SECONDS, type Letter, letterInputSchema } from '@radio-tora/shared';
 import { HttpError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import type { LetterNotifier } from './discord';
@@ -7,9 +7,17 @@ import type { LettersRepository } from './repository';
 const HOUR = 60 * 60 * 1000;
 
 export const LETTER_RULES = {
-  maxPerNickPerHour: 5,
+  /** One letter per nick AND per connection (IP HMAC) within this window. */
+  cooldownMs: LETTER_COOLDOWN_SECONDS * 1000,
   duplicateWindowMs: 6 * HOUR,
 } as const;
+
+/** "5 minutos", "1 minuto", "menos de um minuto". */
+function waitText(seconds: number): string {
+  if (seconds < 60) return 'menos de um minuto';
+  const min = Math.ceil(seconds / 60);
+  return min === 1 ? '1 minuto' : `${min} minutos`;
+}
 
 /** Blocked words (lowercase, no accents). Edit freely. */
 const BLOCKLIST: string[] = [];
@@ -47,11 +55,21 @@ export class LettersService {
       throw new HttpError(400, 'Sua cartinha tem palavras não permitidas.');
     }
 
-    if (this.repo.countByNickSince(input.nick, HOUR) >= LETTER_RULES.maxPerNickPerHour) {
-      throw new HttpError(429, 'Esse nick já mandou muitas cartinhas nesta hora. Espera um pouco!');
-    }
     if (this.repo.existsDuplicate(input.nick, input.song, LETTER_RULES.duplicateWindowMs)) {
       throw new HttpError(409, 'Você já pediu essa música hoje. O locutor já recebeu!');
+    }
+
+    const last = this.repo.lastCreatedAt(input.nick, ipHash);
+    if (last) {
+      const waitMs = last.getTime() + LETTER_RULES.cooldownMs - Date.now();
+      if (waitMs > 0) {
+        const seconds = Math.ceil(waitMs / 1000);
+        throw new HttpError(
+          429,
+          `Calma, lenhador! Você pode mandar outra cartinha em ${waitText(seconds)}.`,
+          seconds,
+        );
+      }
     }
 
     const letter = this.repo.insert({

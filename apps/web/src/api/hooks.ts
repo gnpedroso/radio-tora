@@ -2,7 +2,6 @@ import {
   type LetterInput,
   type NowPlaying,
   nowPlayingSchema,
-  rankingEntrySchema,
   scheduleTodaySchema,
   teamMemberSchema,
 } from '@radio-tora/shared';
@@ -16,7 +15,6 @@ export const keys = {
   nowPlaying: ['now-playing'] as const,
   scheduleToday: ['schedule', 'today'] as const,
   team: ['team'] as const,
-  ranking: ['ranking'] as const,
 };
 
 /**
@@ -65,16 +63,7 @@ export const useTeam = () =>
     staleTime: 5 * 60_000,
   });
 
-export const useRanking = () =>
-  useQuery({
-    queryKey: keys.ranking,
-    queryFn: () =>
-      api('/ranking', z.object({ period: z.string(), entries: z.array(rankingEntrySchema) })),
-    refetchInterval: 60_000,
-  });
-
 export function useSendLetter() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: LetterInput) =>
       api('/letters', z.object({ ok: z.literal(true), id: z.number() }), {
@@ -82,6 +71,5 @@ export function useSendLetter() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(input),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.ranking }),
   });
 }

@@ -394,7 +394,7 @@ Test: push a commit to `main` and check **Actions → CI → deploy**.
 - [ ] `https://radiotora.com.br` → `https://www.radiotora.com.br`; audio plays; current song,
       schedule and team are shown.
 - [ ] `https://www.radiotora.com.br/player` opens the pop-up player.
-- [ ] A test letter is accepted, appears in the ranking, in `GET /admin/letters` and in Discord
+- [ ] A test letter is accepted, a second one right after shows the cooldown, and it appears in `GET /admin/letters` and in Discord
       (if configured).
 - [ ] `curl -I https://api.radiotora.com.br/health` includes `strict-transport-security`.
 - [ ] From outside the VPS, `http://<IP>:8080` and `http://<IP>:8000/radio.mp3` do not answer.

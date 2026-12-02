@@ -135,7 +135,7 @@ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" -H "content-type: application
   -d '{"status":"rejected"}' https://api.radiotora.com.br/admin/letters/123
 ```
 
-Rejected letters drop out of the "Ajudantes" ranking. Letters older than
+Letters older than
 `LETTER_RETENTION_DAYS` (90) are deleted automatically.
 
 ## Backups

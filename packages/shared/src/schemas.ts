@@ -25,6 +25,9 @@ export const LIMITS = {
   message: 160,
 } as const;
 
+/** Minimum wait between two letters from the same nick or the same connection. */
+export const LETTER_COOLDOWN_SECONDS = 5 * 60;
+
 const URL_LIKE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|br|gg|io|xyz|me|tk|ly)\b)/i;
 
 export const habboNickSchema = z.string().trim().regex(HABBO_NICK_REGEX, 'Nick inválido');
@@ -98,12 +101,6 @@ export const teamMemberSchema = z.object({
   role: z.string(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
-
-export const rankingEntrySchema = z.object({
-  nick: z.string(),
-  letters: z.number().int(),
-});
-export type RankingEntry = z.infer<typeof rankingEntrySchema>;
 
 export const apiErrorSchema = z.object({ error: z.string() });
 export type ApiError = z.infer<typeof apiErrorSchema>;

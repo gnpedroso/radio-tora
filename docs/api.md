@@ -13,7 +13,6 @@ to listeners. Exact shapes: `packages/shared/src/schemas.ts`.
 | GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect). |
 | GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`        |
 | GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                        |
-| GET    | `/ranking`            | "Ajudantes" (top letter senders, last 30 days): `{ period, entries: [{ nick, letters }] }`                                 |
 | POST   | `/letters`            | Send a letter. Body `{ nick, song, message?, website? }` → `201 { ok, id }`                                                |
 
 `website` is a honeypot: humans leave it empty; if filled, the API pretends success and stores

@@ -45,4 +45,10 @@ export const migrations: { id: number; name: string; sql: string }[] = [
     // The schedule now comes from AzuraCast; the local table is dropped.
     sql: 'DROP TABLE IF EXISTS schedule_slots;',
   },
+  {
+    id: 3,
+    name: 'letters_ip_cooldown',
+    // Cooldown between letters looks up the latest letter per connection (IP HMAC).
+    sql: 'CREATE INDEX IF NOT EXISTS idx_letters_ip ON letters (ip_hash, created_at);',
+  },
 ];

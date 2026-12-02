@@ -488,35 +488,6 @@ form.cartinha input {
 }
 
 /* ---------- blocks ---------- */
-.lista {
-  list-style: none;
-  margin: 0;
-  padding: 6px 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-}
-.lista li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 7px 8px;
-}
-.lista li:nth-child(odd) {
-  background: var(--linha);
-}
-.pos {
-  color: var(--ouro);
-  width: 16px;
-}
-.grow {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .dim {
   color: #9a9a9a;
 }
@@ -553,6 +524,64 @@ form.cartinha input {
 }
 .contagem strong {
   color: #fff;
+}
+/* ---------- upcoming events ---------- */
+.eventos {
+  list-style: none;
+  margin: 0;
+  padding: 6px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.evento {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--linha);
+  padding: 10px 12px;
+}
+.evento-data {
+  background: var(--vermelho);
+  box-shadow: inset 0 -4px 0 #8e211b;
+  min-width: 64px;
+  padding: 6px 8px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.evento-data b {
+  display: block;
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.1;
+  color: #fff;
+}
+.evento-data span {
+  font-family: var(--pixel);
+  font-size: 11px;
+  color: #ffd9d6;
+}
+.grow-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grow-wrap b {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 16px;
+  color: #fff;
+}
+.grow-wrap small {
+  font-size: 12px;
+  color: var(--texto-suave);
+  line-height: 1.4;
+}
+.grow-wrap .evento-hora {
+  color: var(--ouro);
 }
 /* ---------- schedule and team ---------- */
 .grade-prog {

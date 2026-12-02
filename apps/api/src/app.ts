@@ -17,7 +17,6 @@ import { lettersRoutes } from './modules/letters/routes';
 import { LettersService } from './modules/letters/service';
 import { nowPlayingRoutes } from './modules/now-playing/routes';
 import { NowPlayingService } from './modules/now-playing/service';
-import { rankingRoutes } from './modules/ranking/routes';
 import { scheduleRoutes } from './modules/schedule/routes';
 import { ScheduleService } from './modules/schedule/service';
 import { TeamRepository } from './modules/team/repository';
@@ -116,7 +115,6 @@ export function createApp({ env, db, nowPlaying, schedule: scheduleOverride, not
   app.route('/now-playing', nowPlayingRoutes(np, ipOf));
   app.route('/schedule', scheduleRoutes(schedule, env.TIMEZONE));
   app.route('/team', teamRoutes(team));
-  app.route('/ranking', rankingRoutes(letters));
 
   app.use('/letters', rateLimit(limiters.letters, ipOf));
   app.use(

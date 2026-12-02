@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ChristmasCountdown, Helpers, ScheduleToday, Team } from '../components/Blocks';
+import { ChristmasCountdown, ScheduleToday, Team, UpcomingEvents } from '../components/Blocks';
 import { Header } from '../components/Header';
 import { LetterForm } from '../components/LetterForm';
 import { NowPlayingCard } from '../components/NowPlayingCard';
@@ -32,7 +32,7 @@ export function Home() {
 
         <div className="grade3">
           {config.christmas && <ChristmasCountdown />}
-          <Helpers />
+          <UpcomingEvents />
         </div>
 
         <ScheduleToday />

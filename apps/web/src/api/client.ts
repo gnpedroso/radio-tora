@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Seconds to wait before retrying, when the API says so (429). */
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
@@ -36,7 +38,15 @@ export async function api<S extends z.ZodType>(
       body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
         ? body.error
         : 'Algo deu errado. Tenta de novo.';
-    throw new ApiError(res.status, msg);
+    // Read from the JSON body: a cross-origin page cannot read Retry-After without CORS exposure.
+    const retry =
+      body &&
+      typeof body === 'object' &&
+      'retryAfter' in body &&
+      typeof body.retryAfter === 'number'
+        ? body.retryAfter
+        : undefined;
+    throw new ApiError(res.status, msg, retry && retry > 0 ? retry : undefined);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ApiError(500, 'Resposta inesperada da rádio.');
