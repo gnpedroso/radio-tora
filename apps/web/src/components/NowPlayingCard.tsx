@@ -42,29 +42,18 @@ export function NowPlayingCard({ compact = false }: { compact?: boolean }) {
           <button
             type="button"
             className="btn btn-vermelho btn-grande px"
-            data-audio-toggle
             onClick={audio.toggle}
             aria-pressed={active}
           >
             {label}
           </button>
-          <VolumeBars
-            value={audio.volume}
-            muted={audio.muted}
-            onChange={audio.setVolume}
-            onToggleMute={audio.toggleMute}
-          />
+          <VolumeBars value={audio.volume} onChange={audio.setVolume} />
           {np?.listeners != null && (
             <span className="ouvintes">
               {np.listeners} {np.listeners === 1 ? 'ouvinte' : 'ouvintes'}
             </span>
           )}
         </div>
-        {audio.waitingForClick && (
-          <p className="dica-play" role="status">
-            Seu navegador segurou o som: clique em qualquer lugar da página pra rádio começar.
-          </p>
-        )}
         {audio.error && (
           <p className="aviso" role="alert">
             {audio.error}

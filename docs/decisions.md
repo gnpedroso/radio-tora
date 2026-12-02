@@ -215,6 +215,7 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
 - **Job applications:** public form (nick + text) with the same anti-abuse family as letters
   (cooldown per nick and connection, honeypot, no links, size limits, retention); only admins
   read them.
-- **Autoplay:** the radio tries to start on its own; browsers often block sound before any
-  interaction, so the first click/tap/key anywhere starts it (with a short hint). Volume starts
-  at 50% with a labelled control (speaker/mute, −, bars, +, percentage).
+- **Autoplay:** the radio tries to start on its own once. Browsers often block sound before any
+  interaction; then nothing else happens and the OUVIR button works as usual (a "click
+  anywhere" fallback and a hint were tried and dropped: they felt intrusive). Volume keeps the
+  original five bars, starting on the middle one; hovering a bar shows its percentage.

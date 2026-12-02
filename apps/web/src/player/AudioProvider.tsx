@@ -15,22 +15,18 @@ type Status = 'stopped' | 'loading' | 'playing' | 'error';
 
 type AudioState = {
   status: Status;
-  /** 0–10 (each step is 10%). */
+  /** 0–5 (bars). */
   volume: number;
-  muted: boolean;
   error: string | null;
-  /** The browser blocked autoplay: the first click/tap anywhere starts the radio. */
-  waitingForClick: boolean;
   toggle: () => void;
   setVolume: (v: number) => void;
-  toggleMute: () => void;
 };
 
 const AudioContext = createContext<AudioState | null>(null);
-// New key (scale 0–10): everyone starts again at 50%.
-const VOLUME_KEY = 'radiotora:volume10';
-export const VOLUME_STEPS = 10;
-const DEFAULT_VOLUME = 5;
+// New key: everyone starts again on the middle bar.
+const VOLUME_KEY = 'radiotora:volume5';
+export const VOLUME_STEPS = 5;
+const DEFAULT_VOLUME = 3;
 const isSafeStream = (url: string | null): url is string => !!url && /^https?:\/\//i.test(url);
 
 /**
@@ -38,9 +34,9 @@ const isSafeStream = (url: string | null): url is string => !!url && /^https?:\/
  * (src removed) so no audio keeps downloading; play reconnects to the live
  * stream.
  *
- * Autoplay: the radio tries to start as soon as the stream URL is known. Browsers often block
- * sound before the visitor interacts with the page; then the first click, tap or key press
- * anywhere starts it (the play button itself keeps working as usual).
+ * Autoplay: the radio tries to start once, as soon as the stream URL is known. If the browser
+ * blocks sound (common before any interaction), nothing else happens: the OUVIR button works
+ * as usual.
  */
 export function AudioProvider({
   nowPlaying,
@@ -57,8 +53,6 @@ export function AudioProvider({
     const saved = raw === null ? Number.NaN : Number(raw);
     return Number.isInteger(saved) && saved >= 0 && saved <= VOLUME_STEPS ? saved : DEFAULT_VOLUME;
   });
-  const [muted, setMuted] = useState(false);
-  const [waitingForClick, setWaitingForClick] = useState(false);
   const autoplayTried = useRef(false);
   const streamUrl = nowPlaying?.streamUrl ?? null;
 
@@ -89,9 +83,9 @@ export function AudioProvider({
   }, []);
 
   useEffect(() => {
-    // Ears hear loudness roughly logarithmically: a curve makes 50% sound like "half".
-    if (audioRef.current) audioRef.current.volume = muted ? 0 : (volume / VOLUME_STEPS) ** 1.7;
-  }, [volume, muted]);
+    // Ears hear loudness roughly logarithmically: the curve makes the middle bar sound like "half".
+    if (audioRef.current) audioRef.current.volume = (volume / VOLUME_STEPS) ** 1.7;
+  }, [volume]);
 
   const stop = useCallback(() => {
     const audio = audioRef.current;
@@ -116,14 +110,12 @@ export function AudioProvider({
       audio.src = streamUrl;
       try {
         await audio.play();
-        setWaitingForClick(false);
       } catch (err) {
         if (auto && err instanceof DOMException && err.name === 'NotAllowedError') {
-          // Autoplay blocked: wait quietly for the first interaction.
+          // Autoplay blocked: stay quiet; the OUVIR button works as usual.
           audio.removeAttribute('src');
           audio.load();
           setStatus('stopped');
-          setWaitingForClick(true);
           return;
         }
         setStatus('error');
@@ -140,26 +132,7 @@ export function AudioProvider({
     void play(true);
   }, [streamUrl, play]);
 
-  // Blocked: the first click/tap/key anywhere starts it. The play button handles itself.
-  useEffect(() => {
-    if (!waitingForClick) return;
-    const start = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('[data-audio-toggle]')) return;
-      setWaitingForClick(false);
-      void play();
-    };
-    const opts = { once: true, capture: true } as const;
-    document.addEventListener('pointerdown', start, opts);
-    document.addEventListener('keydown', start, opts);
-    return () => {
-      document.removeEventListener('pointerdown', start, opts);
-      document.removeEventListener('keydown', start, opts);
-    };
-  }, [waitingForClick, play]);
-
   const toggle = useCallback(() => {
-    setWaitingForClick(false);
     if (status === 'playing' || status === 'loading') stop();
     else void play();
   }, [status, play, stop]);
@@ -167,11 +140,8 @@ export function AudioProvider({
   const setVolume = useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(VOLUME_STEPS, Math.round(v)));
     setVolumeState(clamped);
-    setMuted(false);
     storage.set(VOLUME_KEY, String(clamped));
   }, []);
-
-  const toggleMute = useCallback(() => setMuted((m) => !m), []);
 
   // Lock-screen controls / media keys.
   useEffect(() => {
@@ -187,8 +157,8 @@ export function AudioProvider({
   }, [nowPlaying, play, stop]);
 
   const value = useMemo(
-    () => ({ status, volume, muted, error, waitingForClick, toggle, setVolume, toggleMute }),
-    [status, volume, muted, error, waitingForClick, toggle, setVolume, toggleMute],
+    () => ({ status, volume, error, toggle, setVolume }),
+    [status, volume, error, toggle, setVolume],
   );
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 }

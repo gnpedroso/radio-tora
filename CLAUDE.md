@@ -190,7 +190,7 @@ If you touch any of the above, update `docs/security.md` and the tests.
 ## Status
 
 **Done:** A4 website, live player + pop-up, letters (database + Discord, with cooldown), upcoming events, team, top supporters and job
-applications managed in the backoffice, autoplay with click fallback, schedule from
+applications managed in the backoffice, autoplay when the browser allows it, schedule from
 AzuraCast, team, infrastructure, automatic deploys, documentation.
 
 **Next:** an audit log. The AutoDJ avatar is a Habbo lumberjack drawn from `autoDjFigure` in `apps/web/src/lib/config.ts`.
