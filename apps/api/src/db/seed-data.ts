@@ -4,6 +4,7 @@
  * The schedule is NOT here: it is built in AzuraCast.
  */
 export const seedTeam = [
+  { nick: 'Apogeu99', role: 'Chefe da Carpintaria' },
   { nick: 'Proprion:ban', role: 'Administrador da Rádio' },
   { nick: 'JoeG', role: 'Administrador do Grupo' },
   { nick: 'sunnykanoi', role: 'Locutora' },
