@@ -35,7 +35,6 @@ export function Header() {
         </a>
         <nav className="menu" aria-label="Principal">
           <a href="#inicio">Início</a>
-          <a href="#programacao">Programação</a>
           <a href="#cartinha">Cartinha</a>
           <a href="#equipe">Equipe</a>
           <a href="/player" onClick={openPopupPlayer}>

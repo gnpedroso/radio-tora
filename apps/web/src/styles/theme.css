@@ -681,10 +681,6 @@ form.trabalhe {
   gap: 12px;
   align-items: center;
 }
-.slot.agora {
-  background: #24401f;
-  outline: 2px solid var(--verde-claro);
-}
 /* Habbo avatar frame: the medium image (64x110) at its real size, showing head and chest.
    Never scale Habbo pixel art: it blurs. */
 .mini {
@@ -713,17 +709,6 @@ form.trabalhe {
 }
 .slot small {
   color: var(--cinza);
-}
-.no-ar {
-  color: var(--verde-claro);
-  font-style: normal;
-}
-.ja-ja {
-  color: var(--ouro);
-}
-/* Someone live outside the schedule: spans the whole row, above today's slots. */
-.slot-extra {
-  grid-column: 1 / -1;
 }
 .avatar-vazio {
   display: block;

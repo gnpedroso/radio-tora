@@ -104,10 +104,8 @@ docs/                     # inventory, deployment, operations, local dev, securi
   terminal `/admin/letters` stays for emergencies.
 - **Schedule:** `ScheduleService` reads `GET {AZURACAST_URL}/api/station/{station}/schedule`,
   caches it for 5 min and returns today's items in `America/Sao_Paulo`. The item on air names the
-  show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ. On the website,
-  "Programação de hoje" follows now-playing in real time (`liveSchedule` in `packages/shared`):
-  the DJ slot turns "no ar" when the DJ goes live, says "começa já já" while they have not,
-  and a DJ live outside the schedule is highlighted as "Ao vivo agora".
+  show in now-playing. `streamer` items = live DJ; `playlist` items = AutoDJ. The website has no
+  schedule block (decision D30): the schedule only names the show in "No ar agora".
 - **One SSE stream per page:** `App` (Shell) calls `useNowPlaying()` once; other components read
   the shared cache with `useNowPlayingSnapshot()` (no second connection).
 

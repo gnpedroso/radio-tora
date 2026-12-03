@@ -4,7 +4,6 @@ import {
   type NowPlaying,
   nowPlayingSchema,
   radioEventListSchema,
-  scheduleTodaySchema,
   supporterRankListSchema,
   teamMemberSchema,
 } from '@radio-tora/shared';
@@ -16,7 +15,6 @@ import { api } from './client';
 
 export const keys = {
   nowPlaying: ['now-playing'] as const,
-  scheduleToday: ['schedule', 'today'] as const,
   team: ['team'] as const,
   events: ['events'] as const,
   supporters: ['supporters'] as const,
@@ -63,13 +61,6 @@ export const useNowPlayingSnapshot = () =>
     queryKey: keys.nowPlaying,
     queryFn: () => api('/now-playing', nowPlayingSchema),
     enabled: false,
-  });
-
-export const useScheduleToday = () =>
-  useQuery({
-    queryKey: keys.scheduleToday,
-    queryFn: () => api('/schedule/today', scheduleTodaySchema),
-    refetchInterval: 60_000,
   });
 
 export const useTeam = () =>

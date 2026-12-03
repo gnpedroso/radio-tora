@@ -219,3 +219,10 @@ reason. Add new entries at the end; when a decision changes, add a new entry tha
   interaction; then nothing else happens and the OUVIR button works as usual (a "click
   anywhere" fallback and a hint were tried and dropped: they felt intrusive). Volume keeps the
   original five bars, starting on the middle one; hovering a bar shows its percentage.
+
+### D30. No "Programação de hoje" block on the website (replaces D27)
+
+- **Decision:** the website no longer shows today's schedule. AzuraCast's schedule is still read
+  by the API to name the show in "No ar agora"; `GET /schedule/today` stays available.
+- **Why:** with "No ar agora" on the same page, the block repeated information and was
+  ambiguous for listeners.

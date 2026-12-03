@@ -1,11 +1,5 @@
 import { useCallback, useState } from 'react';
-import {
-  ChristmasCountdown,
-  ScheduleToday,
-  Team,
-  TopSupporters,
-  UpcomingEvents,
-} from '../components/Blocks';
+import { ChristmasCountdown, Team, TopSupporters, UpcomingEvents } from '../components/Blocks';
 import { Header } from '../components/Header';
 import { LetterForm } from '../components/LetterForm';
 import { NowPlayingCard } from '../components/NowPlayingCard';
@@ -43,7 +37,6 @@ export function Home() {
           <TopSupporters />
         </div>
 
-        <ScheduleToday />
         <Team />
         <WorkWithUs onSent={setToast} />
       </main>
