@@ -43,13 +43,14 @@ function useCooldown() {
 const NAIL_MS = 2800;
 
 /** After sending: the letter gets nailed to the board (three hammer hits). */
-function NailedLetter({ song }: { song: string }) {
+function NailedLetter() {
   return (
     <div className="mural" aria-hidden="true">
       <div className="mural-tabua">
         <div className="mural-papel">
           <i className="prego" />
-          <span>♪ {song}</span>
+          <b>Cartinha enviada!</b>
+          <small>Fica de ouvido na rádio</small>
         </div>
         <HammerIcon className="martelo" size={34} />
         <span className="toc toc-1">TOC</span>
@@ -64,12 +65,12 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
   const send = useSendLetter();
   const cooldown = useCooldown();
   const [error, setError] = useState<string | null>(null);
-  const [nailed, setNailed] = useState<string | null>(null);
+  const [nailed, setNailed] = useState(false);
   const waiting = cooldown.secondsLeft > 0;
 
   useEffect(() => {
     if (!nailed) return;
-    const id = window.setTimeout(() => setNailed(null), NAIL_MS);
+    const id = window.setTimeout(() => setNailed(false), NAIL_MS);
     return () => window.clearTimeout(id);
   }, [nailed]);
 
@@ -95,7 +96,7 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
       form.reset();
       const nickInput = form.elements.namedItem('nick');
       if (nickInput instanceof HTMLInputElement) nickInput.value = nick;
-      setNailed(song.trim().slice(0, 40));
+      setNailed(true);
       onSent('Cartinha pregada no mural! Fica de ouvido na rádio.');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429 && err.retryAfter) {
@@ -107,7 +108,7 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
 
   return (
     <form className="cartinha" onSubmit={onSubmit}>
-      {nailed && <NailedLetter song={nailed} />}
+      {nailed && <NailedLetter />}
       <label>
         Seu nick
         <input
