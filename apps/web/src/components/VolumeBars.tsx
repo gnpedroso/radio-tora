@@ -76,7 +76,7 @@ export function VolumeBars({ value, onChange }: { value: number; onChange: (v: n
           key={level}
           type="button"
           className={`vol-tabua${level <= value ? ' on' : ''}`}
-          style={{ height: 6 + level * 4 }}
+          style={{ height: 8 + level * 4 }}
           aria-label={`Volume ${percent(level)}%`}
           title={`Volume ${percent(level)}%`}
           aria-pressed={level <= value}

@@ -463,33 +463,50 @@ body:not(.sem-natal) .avatar::before {
   display: flex;
   gap: 3px;
   align-items: flex-end;
-  height: 26px;
+  height: 28px;
 }
 .vol button {
   border: 0;
   padding: 0;
   cursor: pointer;
 }
-/* Wooden speaker: mutes and unmutes. */
+/* Wooden speaker: mutes and unmutes. Sits on the same baseline as the logs. */
 .vol .vol-som {
   background: none;
-  align-self: center;
-  margin-right: 3px;
+  align-self: flex-end;
+  margin: 0 4px -2px 0;
   line-height: 0;
 }
-/* Planks: lit wood when on, dark wood when off. */
+/* Logs standing up: a cut top showing the rings, bark on the sides. */
 .vol .vol-tabua {
-  width: 11px;
-  background: #3a2a1f;
+  position: relative;
+  width: 12px;
+  background:
+    linear-gradient(#4a372a 0 4px, transparent 4px),
+    repeating-linear-gradient(90deg, #2e2017 0 2px, #3a2a1f 2px 5px, #33251b 5px 6px);
   box-shadow:
-    inset -3px 0 0 #2a1d14,
-    inset 0 3px 0 #4a372a;
+    inset 2px 0 0 #241912,
+    inset -2px 0 0 #1c130d;
+}
+.vol .vol-tabua::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 2px;
+  height: 2px;
+  background: #2e2017;
 }
 .vol .vol-tabua.on {
-  background: #d9a35b;
+  background:
+    linear-gradient(#e8bd7c 0 4px, transparent 4px),
+    repeating-linear-gradient(90deg, #6e3f20 0 2px, #8a5a2b 2px 5px, #7a4a24 5px 6px);
   box-shadow:
-    inset -3px 0 0 #8a5a2b,
-    inset 0 3px 0 #e8bd7c;
+    inset 2px 0 0 #5a3218,
+    inset -2px 0 0 #4a2812;
+}
+.vol .vol-tabua.on::after {
+  background: #a8683a;
 }
 .vol .vol-tabua:hover {
   filter: brightness(1.15);
