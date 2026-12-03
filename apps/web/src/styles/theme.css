@@ -463,17 +463,52 @@ body:not(.sem-natal) .avatar::before {
   display: flex;
   gap: 3px;
   align-items: flex-end;
-  height: 24px;
+  height: 26px;
 }
 .vol button {
-  width: 10px;
   border: 0;
   padding: 0;
-  background: #444;
   cursor: pointer;
 }
-.vol button.on {
-  background: var(--verde-claro);
+/* Wooden speaker: mutes and unmutes. */
+.vol .vol-som {
+  background: none;
+  align-self: center;
+  margin-right: 3px;
+  line-height: 0;
+}
+/* Planks: lit wood when on, dark wood when off. */
+.vol .vol-tabua {
+  width: 11px;
+  background: #3a2a1f;
+  box-shadow:
+    inset -3px 0 0 #2a1d14,
+    inset 0 3px 0 #4a372a;
+}
+.vol .vol-tabua.on {
+  background: #d9a35b;
+  box-shadow:
+    inset -3px 0 0 #8a5a2b,
+    inset 0 3px 0 #e8bd7c;
+}
+.vol .vol-tabua:hover {
+  filter: brightness(1.15);
+}
+.vol .vol-pct {
+  align-self: center;
+  margin-left: 6px;
+  min-width: 4ch;
+  font-family: var(--pixel);
+  font-size: 12px;
+  color: var(--cinza);
+}
+.vol-ios {
+  align-items: center;
+  gap: 6px;
+}
+.vol-ios small {
+  font-size: 12px;
+  color: var(--cinza);
 }
 .ouvintes {
   font-size: 13px;
