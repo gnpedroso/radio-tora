@@ -66,6 +66,10 @@ export class TeamService {
     if (found.status === 'not-found') {
       throw new HttpError(400, 'Não achamos esse nick no Habbo. Confere a grafia.');
     }
-    return { nick: found.status === 'found' ? found.name : input.nick, role: input.role };
+    return {
+      nick: found.status === 'found' ? found.name : input.nick,
+      role: input.role,
+      show: input.show,
+    };
   }
 }

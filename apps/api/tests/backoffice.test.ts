@@ -427,7 +427,11 @@ describe('team management (admin)', () => {
 
     const edit = await call(`/backoffice/team/${b.member.id}`, admin, {
       method: 'PATCH',
-      body: JSON.stringify({ nick: 'Apogeu99', role: 'Chefe da Carpintaria' }),
+      body: JSON.stringify({
+        nick: 'Apogeu99',
+        role: 'Chefe da Carpintaria',
+        show: '  Torando\u200b a Tarde ',
+      }),
     });
     expect(edit.status).toBe(200);
 
@@ -438,10 +442,18 @@ describe('team management (admin)', () => {
     expect(order.status).toBe(200);
 
     const site = (await (await ctx.app.request('/team')).json()) as {
-      members: { nick: string; role: string }[];
+      members: { nick: string; role: string; show: string | null }[];
     };
     expect(site.members.map((m) => m.nick)).toEqual(['Apogeu99', 'JoeG']);
     expect(site.members[0]?.role).toBe('Chefe da Carpintaria');
+    expect(site.members[0]?.show).toBe('Torando a Tarde'); // cleaned
+    expect(site.members[1]?.show).toBeNull();
+
+    const cleared = await call(`/backoffice/team/${b.member.id}`, admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ nick: 'Apogeu99', role: 'Chefe da Carpintaria', show: '  ' }),
+    });
+    expect(((await cleared.json()) as { member: { show: string | null } }).member.show).toBeNull();
 
     const del = await call(`/backoffice/team/${a.member.id}`, admin, { method: 'DELETE' });
     expect(del.status).toBe(200);

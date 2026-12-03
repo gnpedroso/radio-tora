@@ -96,12 +96,16 @@ export const habboNickUpdateSchema = z.object({ habboNick: habboNickSchema });
 
 // ---------------------------------------------------------------- team (admin)
 
-export const TEAM_LIMITS = { role: 32, members: 30 } as const;
+export const TEAM_LIMITS = { role: 32, show: 40, members: 30 } as const;
 
 /** POST /backoffice/team and PATCH /backoffice/team/:id */
 export const teamMemberInputSchema = z.object({
   nick: habboNickSchema,
   role: cleanText(TEAM_LIMITS.role).pipe(z.string().min(1, 'Diga o cargo')),
+  /** Program name shown while live; empty or missing means none. */
+  show: cleanText(TEAM_LIMITS.show)
+    .optional()
+    .transform((s) => s || null),
 });
 export type TeamMemberInput = z.input<typeof teamMemberInputSchema>;
 

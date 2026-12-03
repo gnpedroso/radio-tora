@@ -88,6 +88,34 @@ describe('now playing', () => {
     expect(svc.current.listeners).toBe(12);
   });
 
+  test('live program comes from the backoffice, then the schedule, then "Ao vivo"', async () => {
+    const live = async () => ({ is_online: true, live: { is_live: true, streamer_name: 'Ana' } });
+    const slot = {
+      id: '1',
+      start: '20:00',
+      end: '22:00',
+      presenter: 'Ana',
+      show: 'Agenda',
+      live: true,
+      isNow: true,
+    };
+    const withShow = new NowPlayingService(cfg, { current: () => slot }, live, (nick) =>
+      nick.toLowerCase() === 'ana' ? 'Torando a Tarde' : null,
+    );
+    await withShow.refresh();
+    expect(withShow.current.presenter.show).toBe('Torando a Tarde');
+
+    const fromSchedule = new NowPlayingService(cfg, { current: () => slot }, live, () => null);
+    await fromSchedule.refresh();
+    expect(fromSchedule.current.presenter.show).toBe('Agenda');
+
+    const broken = new NowPlayingService(cfg, { current: () => null }, live, () => {
+      throw new Error('db');
+    });
+    await broken.refresh();
+    expect(broken.current.presenter.show).toBe('Ao vivo');
+  });
+
   test('ignores dangerous URLs coming from the API', async () => {
     const schedule = { current: () => null };
     const svc = new NowPlayingService(cfg, schedule, async () => ({

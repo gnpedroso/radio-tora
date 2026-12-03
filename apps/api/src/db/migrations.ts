@@ -158,4 +158,10 @@ export const migrations: { id: number; name: string; sql: string }[] = [
       CREATE INDEX idx_applications_ip ON applications (ip_hash, created_at);
     `,
   },
+  {
+    id: 9,
+    name: 'team_member_show',
+    // Program name of each presenter, shown in "no ar agora" while they are live.
+    sql: `ALTER TABLE team_members ADD COLUMN show TEXT;`,
+  },
 ];

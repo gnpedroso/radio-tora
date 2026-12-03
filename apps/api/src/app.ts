@@ -116,6 +116,8 @@ export function createApp({
         autoDjShow: env.AUTODJ_SHOW,
       },
       schedule,
+      undefined,
+      (nick) => team.showOf(nick),
     );
 
   const ipOf = (c: Context) => getClientIp(c, env.TRUST_PROXY);

@@ -99,6 +99,8 @@ export const teamMemberSchema = z.object({
   id: z.number().int(),
   nick: z.string(),
   role: z.string(),
+  /** Program shown in "no ar agora" while this person is live; null when not set. */
+  show: z.string().nullable(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 

@@ -156,8 +156,11 @@ Locutor** (applies on their next click). Nobody can change their own access.
 ### Website team and events
 
 Admins: **Equipe** adds, edits, reorders (↑ ↓) and removes the people shown in the site's
-"Equipe" block (nick checked in Habbo). **Eventos** adds, edits and deletes the events shown in
-"Próximos eventos"; an event disappears from the site the day after its date. Changes show up on
+"Equipe" block (nick checked in Habbo). The optional **Programa** is shown in "no ar agora"
+while that person is live: the AzuraCast streamer **Display Name** must be the same Habbo nick.
+Without it, the program comes from the AzuraCast schedule, or "Ao vivo".
+
+**Eventos** adds, edits and deletes the events shown in "Próximos eventos"; an event disappears from the site the day after its date. Changes show up on
 the site within a minute.
 
 ### Change the AutoDJ avatar (lumberjack)

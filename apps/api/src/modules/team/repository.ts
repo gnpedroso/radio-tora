@@ -12,14 +12,16 @@ export class TeamRepository {
 
   all(): TeamMember[] {
     return this.db
-      .query<TeamMember, []>('SELECT id, nick, role FROM team_members ORDER BY position, id')
+      .query<TeamMember, []>('SELECT id, nick, role, show FROM team_members ORDER BY position, id')
       .all();
   }
 
   findById(id: number): TeamMember | null {
     return (
       this.db
-        .query<TeamMember, { id: number }>('SELECT id, nick, role FROM team_members WHERE id = $id')
+        .query<TeamMember, { id: number }>(
+          'SELECT id, nick, role, show FROM team_members WHERE id = $id',
+        )
         .get({ id }) ?? null
     );
   }
@@ -29,9 +31,20 @@ export class TeamRepository {
     return (
       this.db
         .query<TeamMember, { nick: string }>(
-          'SELECT id, nick, role FROM team_members WHERE nick = $nick COLLATE NOCASE',
+          'SELECT id, nick, role, show FROM team_members WHERE nick = $nick COLLATE NOCASE',
         )
         .get({ nick }) ?? null
+    );
+  }
+
+  /** Program of the member with this nick (any case), if set. */
+  showOf(nick: string): string | null {
+    return (
+      this.db
+        .query<{ show: string | null }, { nick: string }>(
+          'SELECT show FROM team_members WHERE nick = $nick COLLATE NOCASE',
+        )
+        .get({ nick })?.show ?? null
     );
   }
 
@@ -39,9 +52,9 @@ export class TeamRepository {
   add(member: NewMember): TeamMember {
     const row = this.db
       .query<TeamMember, NewMember>(
-        `INSERT INTO team_members (nick, role, position)
-         VALUES ($nick, $role, (SELECT COALESCE(MAX(position), -1) + 1 FROM team_members))
-         RETURNING id, nick, role`,
+        `INSERT INTO team_members (nick, role, show, position)
+         VALUES ($nick, $role, $show, (SELECT COALESCE(MAX(position), -1) + 1 FROM team_members))
+         RETURNING id, nick, role, show`,
       )
       .get(member);
     if (!row) throw new Error('team_insert_failed');
@@ -52,7 +65,7 @@ export class TeamRepository {
     return (
       this.db
         .query<TeamMember, NewMember & { id: number }>(
-          'UPDATE team_members SET nick = $nick, role = $role WHERE id = $id RETURNING id, nick, role',
+          'UPDATE team_members SET nick = $nick, role = $role, show = $show WHERE id = $id RETURNING id, nick, role, show',
         )
         .get({ ...member, id }) ?? null
     );
@@ -74,12 +87,12 @@ export class TeamRepository {
 
   replaceAll(members: NewMember[]): void {
     const insert = this.db.query(
-      'INSERT INTO team_members (nick, role, position) VALUES ($nick, $role, $position)',
+      'INSERT INTO team_members (nick, role, show, position) VALUES ($nick, $role, $show, $position)',
     );
     this.db.transaction(() => {
       this.db.exec('DELETE FROM team_members');
       members.forEach((m, position) => {
-        insert.run({ nick: m.nick, role: m.role, position });
+        insert.run({ nick: m.nick, role: m.role, show: m.show, position });
       });
     })();
   }

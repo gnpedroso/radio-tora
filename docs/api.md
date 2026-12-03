@@ -14,7 +14,7 @@ the `Retry-After` header.
 | GET    | `/now-playing`        | Current song, presenter and stream URL (`NowPlaying`). Cached 5 s.                                                                                                                              |
 | GET    | `/now-playing/stream` | Server-Sent Events: `now-playing` on every change, `ping` every 25 s. Connections close after 30 min (browsers reconnect).                                                                      |
 | GET    | `/schedule/today`     | Today's schedule from AzuraCast: `{ timeZone, slots[] }`, slot = `{ id, start, end, show, presenter, live, isNow }`                                                                             |
-| GET    | `/team`               | `{ members: [{ id, nick, role }] }`                                                                                                                                                             |
+| GET    | `/team`               | `{ members: [{ id, nick, role, show }] }` (`show`: program or `null`)                                                                                                                           |
 | GET    | `/events`             | Upcoming events (today onwards, Brasília): `{ events: [{ id, date, time, title, details }] }`. Cached 60 s.                                                                                     |
 | GET    | `/supporters`         | Top 10 supporters: `{ supporters: [{ rank, nick }] }`. Amounts are never public. Cached 60 s.                                                                                                   |
 | POST   | `/applications`       | "Venha trabalhar conosco": `{ nick, message, website? }` → `201 { ok }`. Message 20–1000 chars, no links; one per nick and per connection every 24 h (`429` + `retryAfter`); 5 per IP per hour. |
@@ -60,31 +60,31 @@ Who gets in:
 
 Session cookie required; `401` without one, `403` when the role does not allow the route.
 
-| Method | Route                                                 | Roles          | Description                                                                                                |
-| ------ | ----------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
-| GET    | `/backoffice/letters?status=new&limit=50&before=<id>` | admin, locutor | `{ letters[], counts: { new, read, played, rejected } }`, newest first                                     |
-| PATCH  | `/backoffice/letters/:id`                             | admin, locutor | `{ "status": "new" \| "read" \| "played" \| "rejected" }`                                                  |
-| GET    | `/backoffice/staff`                                   | admin          | `{ staff[] }`: active first, then those whose access was removed                                           |
-| PATCH  | `/backoffice/staff/:id`                               | admin          | `{ role?: "admin" \| "locutor", status?: "active" \| "disabled" }`. Not on yourself.                       |
-| GET    | `/backoffice/invites`                                 | admin          | `{ invites[] }`: open invites (not used, cancelled or expired). Tokens are never listed.                   |
-| POST   | `/backoffice/invites`                                 | admin          | `{ "role": "admin" \| "locutor" }` → `201 { invite, url }`. The `url` is shown only once. At most 10 open. |
-| DELETE | `/backoffice/invites/:id`                             | admin          | Cancel an open invite                                                                                      |
-| GET    | `/backoffice/team`                                    | admin          | `{ members[] }` in website order                                                                           |
-| POST   | `/backoffice/team`                                    | admin          | `{ nick, role }` → `201 { member }`. Nick checked in Habbo (official spelling kept); unique; at most 30    |
-| PATCH  | `/backoffice/team/:id`                                | admin          | `{ nick, role }` → `{ member }`                                                                            |
-| DELETE | `/backoffice/team/:id`                                | admin          | Remove from the website team                                                                               |
-| PUT    | `/backoffice/team/order`                              | admin          | `{ ids: [...] }` with every member id in the new order (`409` if the list changed meanwhile)               |
-| GET    | `/backoffice/events`                                  | admin          | `{ upcoming[], past[] }` (past = last 30 days)                                                             |
-| POST   | `/backoffice/events`                                  | admin          | `{ date: "YYYY-MM-DD", time?: "HH:MM" \| null, title, details? }` → `201 { event }`                        |
-| PATCH  | `/backoffice/events/:id`                              | admin          | Same body → `{ event }`                                                                                    |
-| DELETE | `/backoffice/events/:id`                              | admin          | Delete an event                                                                                            |
-| GET    | `/backoffice/supporters`                              | admin          | `{ supporters: [{ id, nick, coins }] }`, highest first                                                     |
-| POST   | `/backoffice/supporters`                              | admin          | `{ nick, coins }` (Habbo coins, integer ≥ 0) → `201 { supporter }`. Nick checked in Habbo; unique          |
-| PATCH  | `/backoffice/supporters/:id`                          | admin          | `{ nick, coins }` → `{ supporter }`                                                                        |
-| DELETE | `/backoffice/supporters/:id`                          | admin          | Remove a supporter                                                                                         |
-| GET    | `/backoffice/applications?status=new`                 | admin          | `{ applications: [{ id, nick, message, status, createdAt }], counts }`                                     |
-| PATCH  | `/backoffice/applications/:id`                        | admin          | `{ "status": "new" \| "read" \| "archived" }`                                                              |
-| DELETE | `/backoffice/applications/:id`                        | admin          | Delete an application                                                                                      |
+| Method | Route                                                 | Roles          | Description                                                                                                    |
+| ------ | ----------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/backoffice/letters?status=new&limit=50&before=<id>` | admin, locutor | `{ letters[], counts: { new, read, played, rejected } }`, newest first                                         |
+| PATCH  | `/backoffice/letters/:id`                             | admin, locutor | `{ "status": "new" \| "read" \| "played" \| "rejected" }`                                                      |
+| GET    | `/backoffice/staff`                                   | admin          | `{ staff[] }`: active first, then those whose access was removed                                               |
+| PATCH  | `/backoffice/staff/:id`                               | admin          | `{ role?: "admin" \| "locutor", status?: "active" \| "disabled" }`. Not on yourself.                           |
+| GET    | `/backoffice/invites`                                 | admin          | `{ invites[] }`: open invites (not used, cancelled or expired). Tokens are never listed.                       |
+| POST   | `/backoffice/invites`                                 | admin          | `{ "role": "admin" \| "locutor" }` → `201 { invite, url }`. The `url` is shown only once. At most 10 open.     |
+| DELETE | `/backoffice/invites/:id`                             | admin          | Cancel an open invite                                                                                          |
+| GET    | `/backoffice/team`                                    | admin          | `{ members[] }` in website order                                                                               |
+| POST   | `/backoffice/team`                                    | admin          | `{ nick, role, show? }` → `201 { member }`. Nick checked in Habbo (official spelling kept); unique; at most 30 |
+| PATCH  | `/backoffice/team/:id`                                | admin          | `{ nick, role, show? }` → `{ member }`                                                                         |
+| DELETE | `/backoffice/team/:id`                                | admin          | Remove from the website team                                                                                   |
+| PUT    | `/backoffice/team/order`                              | admin          | `{ ids: [...] }` with every member id in the new order (`409` if the list changed meanwhile)                   |
+| GET    | `/backoffice/events`                                  | admin          | `{ upcoming[], past[] }` (past = last 30 days)                                                                 |
+| POST   | `/backoffice/events`                                  | admin          | `{ date: "YYYY-MM-DD", time?: "HH:MM" \| null, title, details? }` → `201 { event }`                            |
+| PATCH  | `/backoffice/events/:id`                              | admin          | Same body → `{ event }`                                                                                        |
+| DELETE | `/backoffice/events/:id`                              | admin          | Delete an event                                                                                                |
+| GET    | `/backoffice/supporters`                              | admin          | `{ supporters: [{ id, nick, coins }] }`, highest first                                                         |
+| POST   | `/backoffice/supporters`                              | admin          | `{ nick, coins }` (Habbo coins, integer ≥ 0) → `201 { supporter }`. Nick checked in Habbo; unique              |
+| PATCH  | `/backoffice/supporters/:id`                          | admin          | `{ nick, coins }` → `{ supporter }`                                                                            |
+| DELETE | `/backoffice/supporters/:id`                          | admin          | Remove a supporter                                                                                             |
+| GET    | `/backoffice/applications?status=new`                 | admin          | `{ applications: [{ id, nick, message, status, createdAt }], counts }`                                         |
+| PATCH  | `/backoffice/applications/:id`                        | admin          | `{ "status": "new" \| "read" \| "archived" }`                                                                  |
+| DELETE | `/backoffice/applications/:id`                        | admin          | Delete an application                                                                                          |
 
 Disabling someone ends their sessions at once; role changes apply on their next request.
 

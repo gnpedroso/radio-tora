@@ -9,6 +9,9 @@ export type CurrentShowSource = {
   refresh?(): Promise<void>;
 };
 
+/** Program set in the backoffice for a presenter (by nick), if any. */
+export type PresenterShowLookup = (nick: string) => string | null;
+
 type Listener = (np: NowPlaying) => void;
 
 export type NowPlayingConfig = {
@@ -35,6 +38,7 @@ export class NowPlayingService {
     private readonly cfg: NowPlayingConfig,
     private readonly schedule: CurrentShowSource,
     private readonly fetcher: typeof fetchAzuraNowPlaying = fetchAzuraNowPlaying,
+    private readonly presenterShow: PresenterShowLookup = () => null,
   ) {
     this.snapshot = this.build(null);
   }
@@ -89,16 +93,27 @@ export class NowPlayingService {
     if (changed) for (const fn of this.listeners) fn(next);
   }
 
+  private liveShow(nick: string): string | null {
+    try {
+      return this.presenterShow(nick);
+    } catch (err) {
+      logger.warn('presenter_show_failed', { error: String(err) });
+      return null;
+    }
+  }
+
   private build(data: AzuraNowPlaying | null): NowPlaying {
     const slot = this.schedule.current();
     const live = !!data?.live?.is_live;
     const online = data ? data.is_online !== false : false;
     const song = splitSongText(data?.now_playing?.song ?? {});
 
+    const liveNick = (data?.live?.streamer_name || slot?.presenter || 'Ao vivo').slice(0, 32);
     const presenter = live
       ? {
-          nick: (data?.live?.streamer_name || slot?.presenter || 'Ao vivo').slice(0, 32),
-          show: slot?.show ?? 'Ao vivo',
+          nick: liveNick,
+          // Backoffice program first, then the AzuraCast schedule.
+          show: this.liveShow(liveNick) ?? slot?.show ?? 'Ao vivo',
         }
       : {
           nick: this.cfg.autoDjName,

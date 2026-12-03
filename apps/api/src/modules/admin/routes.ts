@@ -18,7 +18,18 @@ const statusBody = z.object({ status: letterStatusSchema });
 const text = (max: number) => z.string().trim().min(1).max(max);
 const teamBody = z.object({
   members: z
-    .array(teamMemberSchema.omit({ id: true }).extend({ nick: text(32), role: text(32) }))
+    .array(
+      teamMemberSchema.omit({ id: true }).extend({
+        nick: text(32),
+        role: text(32),
+        show: z
+          .string()
+          .trim()
+          .max(40)
+          .nullish()
+          .transform((s) => s || null),
+      }),
+    )
     .max(100),
 });
 

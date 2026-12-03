@@ -62,7 +62,10 @@ export function TeamAdmin() {
               </span>
               <div className="grow-wrap">
                 <b>{m.nick}</b>
-                <small>{m.role}</small>
+                <small>
+                  {m.role}
+                  {m.show && <> · Programa: {m.show}</>}
+                </small>
               </div>
               <div className="bo-acoes">
                 <button
@@ -122,19 +125,21 @@ function MemberForm({
   initial?: TeamMember;
   submitLabel: string;
   busy: boolean;
-  onSubmit: (input: { nick: string; role: string }, reset: () => void) => void;
+  onSubmit: (input: { nick: string; role: string; show: string }, reset: () => void) => void;
   onCancel?: () => void;
 }) {
   const [nick, setNick] = useState(initial?.nick ?? '');
   const [role, setRole] = useState(initial?.role ?? '');
+  const [show, setShow] = useState(initial?.show ?? '');
   const validNick = HABBO_NICK_REGEX.test(nick.trim());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!validNick || !role.trim()) return;
-    onSubmit({ nick: nick.trim(), role: role.trim() }, () => {
+    onSubmit({ nick: nick.trim(), role: role.trim(), show: show.trim() }, () => {
       setNick('');
       setRole('');
+      setShow('');
     });
   };
 
@@ -153,6 +158,15 @@ function MemberForm({
           maxLength={TEAM_LIMITS.role}
           placeholder="Locutor, Moderação…"
           required
+        />
+      </label>
+      <label>
+        Programa (opcional)
+        <input
+          value={show}
+          onChange={(e) => setShow(e.target.value)}
+          maxLength={TEAM_LIMITS.show}
+          placeholder="Ex.: Torando a Tarde"
         />
       </label>
       <div className="bo-acoes bo-acoes-esq">
