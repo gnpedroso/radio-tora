@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { useSendLetter } from '../api/hooks';
 import { storage } from '../lib/storage';
 import { formatCountdown } from '../lib/time';
+import { HammerIcon } from './Icons';
 
 const NICK_KEY = 'radiotora:nick';
 const NEXT_KEY = 'radiotora:next-letter-at';
@@ -39,11 +40,38 @@ function useCooldown() {
   return { secondsLeft: Math.max(0, Math.ceil((nextAt - now) / 1000)), start };
 }
 
+const NAIL_MS = 2800;
+
+/** After sending: the letter gets nailed to the board (three hammer hits). */
+function NailedLetter({ song }: { song: string }) {
+  return (
+    <div className="mural" aria-hidden="true">
+      <div className="mural-tabua">
+        <div className="mural-papel">
+          <i className="prego" />
+          <span>♪ {song}</span>
+        </div>
+        <HammerIcon className="martelo" size={34} />
+        <span className="toc toc-1">TOC</span>
+        <span className="toc toc-2">TOC</span>
+        <span className="toc toc-3">TOC!</span>
+      </div>
+    </div>
+  );
+}
+
 export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
   const send = useSendLetter();
   const cooldown = useCooldown();
   const [error, setError] = useState<string | null>(null);
+  const [nailed, setNailed] = useState<string | null>(null);
   const waiting = cooldown.secondsLeft > 0;
+
+  useEffect(() => {
+    if (!nailed) return;
+    const id = window.setTimeout(() => setNailed(null), NAIL_MS);
+    return () => window.clearTimeout(id);
+  }, [nailed]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,17 +95,19 @@ export function LetterForm({ onSent }: { onSent: (msg: string) => void }) {
       form.reset();
       const nickInput = form.elements.namedItem('nick');
       if (nickInput instanceof HTMLInputElement) nickInput.value = nick;
-      onSent('Cartinha entregue! Fica de ouvido na rádio.');
+      setNailed(song.trim().slice(0, 40));
+      onSent('Cartinha pregada no mural! Fica de ouvido na rádio.');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429 && err.retryAfter) {
         cooldown.start(err.retryAfter);
       }
-      setError(err instanceof Error ? err.message : 'Não deu pra enviar agora.');
+      setError(err instanceof Error ? err.message : 'A serra travou: não deu pra enviar agora.');
     }
   }
 
   return (
     <form className="cartinha" onSubmit={onSubmit}>
+      {nailed && <NailedLetter song={nailed} />}
       <label>
         Seu nick
         <input

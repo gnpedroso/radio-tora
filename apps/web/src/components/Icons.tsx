@@ -40,3 +40,42 @@ export function WoodpeckerIcon({ size = 32, className }: IconProps) {
     </svg>
   );
 }
+
+/** Hand saw: red handle, steel blade with teeth (points left). */
+export function SawIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      shapeRendering="crispEdges"
+    >
+      <path fill="#7d1f19" d="M11 3h4v1h1v6h-1v1h-4v-1h3V5h-2v4h-1z" />
+      <path fill="#c7372f" d="M11 4h3v1h-2v4h-1z" />
+      <path fill="#cfd6dc" d="M1 6h10v4H2V9H1z" />
+      <path fill="#8d99a3" d="M1 10h1v1H1zM3 10h1v1H3zM5 10h1v1H5zM7 10h1v1H7zM9 10h1v1H9z" />
+      <path fill="#eef2f5" d="M2 6h8v1H2z" />
+    </svg>
+  );
+}
+
+/** Hammer, head to the left. */
+export function HammerIcon({ size = 28, className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      shapeRendering="crispEdges"
+    >
+      <path fill="#6e6e6e" d="M1 2h6v4H1z" />
+      <path fill="#9a9a9a" d="M1 2h6v1H1z" />
+      <path fill="#a8683a" d="M7 3h8v2H7z" />
+      <path fill="#6e3f20" d="M7 5h8v1H7z" />
+    </svg>
+  );
+}

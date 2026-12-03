@@ -31,7 +31,7 @@ export async function api<S extends z.ZodType>(
       headers: { accept: 'application/json', ...init.headers },
     });
   } catch {
-    throw new ApiError(0, 'Sem conexão com a rádio. Tenta de novo já já.');
+    throw new ApiError(0, 'A serra travou: sem conexão com a rádio. Tenta de novo já já.');
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
@@ -50,6 +50,6 @@ export async function api<S extends z.ZodType>(
     throw new ApiError(res.status, msg, retry && retry > 0 ? retry : undefined);
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new ApiError(500, 'Resposta inesperada da rádio.');
+  if (!parsed.success) throw new ApiError(500, 'A serra travou: a rádio respondeu algo estranho.');
   return parsed.data;
 }

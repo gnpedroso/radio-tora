@@ -9,7 +9,7 @@ export function NowPlayingCard({ compact = false }: { compact?: boolean }) {
   const { data: np, isError } = useNowPlayingSnapshot();
   const audio = useAudio();
   const active = audio.status === 'playing' || audio.status === 'loading';
-  const label = audio.status === 'loading' ? '… CONECTANDO' : active ? '❚❚ PAUSAR' : '▶ OUVIR';
+  const label = audio.status === 'loading' ? '… AFIANDO' : active ? '❚❚ PAUSAR' : '▶ OUVIR';
 
   const status = !np || isError ? 'carregando' : np.live ? 'ao-vivo' : np.online ? 'autodj' : 'off';
   const badge = { 'ao-vivo': '● AO VIVO', autodj: '♪ AUTODJ', off: 'FORA DO AR', carregando: '…' }[

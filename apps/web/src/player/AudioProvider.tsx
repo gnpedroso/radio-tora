@@ -69,7 +69,7 @@ export function AudioProvider({
     const onError = () => {
       if (!audio.getAttribute('src')) return;
       setStatus('error');
-      setError('Não deu pra conectar na rádio. Tenta de novo.');
+      setError('A serra travou: não deu pra conectar na rádio. Tenta de novo.');
     };
     audio.addEventListener('playing', onPlaying);
     audio.addEventListener('waiting', onWaiting);
@@ -102,7 +102,7 @@ export function AudioProvider({
       if (!audio) return;
       if (!isSafeStream(streamUrl)) {
         setStatus('error');
-        setError('A rádio está fora do ar agora. Volta daqui a pouco!');
+        setError('A serraria tá fechada agora: a rádio está fora do ar. Volta daqui a pouco!');
         return;
       }
       setError(null);

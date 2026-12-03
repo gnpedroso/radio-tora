@@ -38,7 +38,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       {isBackoffice ? (
-        <Suspense fallback={<p className="bo-msg">Carregando…</p>}>
+        <Suspense fallback={<p className="bo-msg">Serrando…</p>}>
           <Backoffice />
         </Suspense>
       ) : (

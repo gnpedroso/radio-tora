@@ -2,7 +2,17 @@ import { useEvents, useSupporters, useTeam } from '../api/hooks';
 import { config } from '../lib/config';
 import { daysUntil, formatEventDate } from '../lib/time';
 import { AutoDjAvatar, HabboAvatar } from './HabboAvatar';
+import { SawIcon } from './Icons';
 import { Window } from './Window';
+
+/** Loading state in the carpentry tone: a little saw at work. */
+export function Sawing() {
+  return (
+    <span className="serrando-txt">
+      <SawIcon size={18} className="serra-mini" /> Serrando…
+    </span>
+  );
+}
 
 export function ChristmasCountdown() {
   const { month, day } = config.christmasDate;
@@ -35,9 +45,13 @@ export function UpcomingEvents() {
   return (
     <Window id="eventos" title="PRÓXIMOS EVENTOS" subtitle="Anota na agenda, lenhador">
       <ul className="eventos">
-        {isLoading && <li className="dim">Carregando…</li>}
-        {isError && <li className="dim">Não deu pra carregar os eventos.</li>}
-        {data?.length === 0 && <li className="dim">Nenhum evento marcado por enquanto.</li>}
+        {isLoading && (
+          <li className="dim">
+            <Sawing />
+          </li>
+        )}
+        {isError && <li className="dim">A serra travou: não deu pra carregar os eventos.</li>}
+        {data?.length === 0 && <li className="dim">Nenhum evento na bancada por enquanto.</li>}
         {upcoming.map((e) => {
           const { day, weekday } = formatEventDate(e.date);
           return (
@@ -99,8 +113,12 @@ export function TopSupporters() {
   return (
     <Window id="apoiadores" title="TOP APOIADORES" subtitle="Valeu por manter a rádio no ar!">
       <ol className="apoio">
-        {isLoading && <li className="dim">Carregando…</li>}
-        {isError && <li className="dim">Não deu pra carregar os apoiadores.</li>}
+        {isLoading && (
+          <li className="dim">
+            <Sawing />
+          </li>
+        )}
+        {isError && <li className="dim">A serra travou: não deu pra carregar os apoiadores.</li>}
         {data?.length === 0 && <li className="dim">Seja o primeiro a apoiar a rádio!</li>}
         {data?.map((s) => (
           <li key={s.nick} className={s.rank <= 3 ? 'podio' : ''}>

@@ -35,7 +35,7 @@ export function WorkWithUs({ onSent }: { onSent: (msg: string) => void }) {
       setSent(true);
       onSent('Candidatura enviada! A equipe vai ler com carinho.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não deu pra enviar agora.');
+      setError(err instanceof Error ? err.message : 'A serra travou: não deu pra enviar agora.');
     }
   }
 
